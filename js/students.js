@@ -45,7 +45,9 @@ function renderStudentHeader(id) {
     const genderBadge = card.querySelector('.badge-gender');
     genderBadge.className = `badge badge-gender badge-${s.gender || 'none'}`;
     genderBadge.textContent = genderLabel(s.gender);
-    card.querySelector('.badge-grade').textContent = s.تقييم_تسميع || 'بلا تقييم';
+    const grade = card.querySelector('.badge-grade');
+    grade.textContent = s.تقييم_تسميع || 'بلا تقييم';
+    grade.classList.toggle('badge-none', !s.تقييم_تسميع);
 }
 
 // الأسماء المعروفة {الاسم: الجنس} تُقترح في حقل الاسم وتملأ الجنس، فلا يُعاد كتابة الاسم كل حلقة.

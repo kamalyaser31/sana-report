@@ -17,18 +17,22 @@ function isFieldVisible(k) {
 function buildStudentFieldHtml(f, s) {
     const isQuranField = ['تسميع', 'ماضي_قريب', 'مراجعة_قديمة', 'حفظ', 'ماضي_قريب_جديد', 'مراجعة'].includes(f.k);
     const showQuranBtn = isQuranField && (fieldVisibility['quran_picker'] !== false);
+    // The screen reader reads the name without the visible label's colon.
+    const name = f.l.replace(/:$/, '');
     const quranBtn = showQuranBtn
-        ? `<button type="button" class="btn-quran" onclick="openQuranPicker(${s.id}, '${f.k}')" aria-label="اختيار من المصحف لحقل ${f.l}">📖 مصحف</button>`
+        ? `<button type="button" class="btn-quran" onclick="openQuranPicker(${s.id}, '${f.k}')" aria-label="اختيار من المصحف لحقل ${name}">📖 مصحف</button>`
         : '';
 
     const inputHtml = f.t === 'area'
-        ? `<textarea placeholder="${f.ph}" aria-label="${f.l}" data-field="${f.k}" oninput="update(${s.id},'${f.k}',this.value)">${escapeHtml(s[f.k])}</textarea>`
-        : `<select aria-label="${f.l}" data-field="${f.k}" onchange="update(${s.id},'${f.k}',this.value)">
+        ? `<textarea placeholder="${f.ph}" aria-label="${name}" data-field="${f.k}" oninput="update(${s.id},'${f.k}',this.value)">${escapeHtml(s[f.k])}</textarea>`
+        : `<select aria-label="${name}" data-field="${f.k}" onchange="update(${s.id},'${f.k}',this.value)">
             ${f.opts.map(o => `<option value="${escapeHtml(o)}" ${s[f.k] === o ? 'selected' : ''}>${o || f.def}</option>`).join('')}
            </select>`;
 
+    // Long notes and award texts take the whole row, so a long award is not cut short.
+    const wide = ['ملاحظات', 'وسام'].includes(f.k) ? ' full-width' : '';
     return `
-    <div class="form-group">
+    <div class="form-group${wide}">
         <div class="field-header">
             <label>${f.l}</label>
             ${quranBtn}
@@ -53,11 +57,11 @@ function buildStudentCardHtml(s, idx, isOpen, visibleFields) {
                 <span class="student-index-badge">${idx + 1}</span>
                 <strong class="student-name-display">${escapeHtml(s.name) || 'طالب جديد'}</strong>
                 <span class="badge badge-gender badge-${s.gender || 'none'}">${genderLabel(s.gender)}</span>
-                <span class="badge badge-grade">${s.تقييم_تسميع || 'بلا تقييم'}</span>
+                <span class="badge badge-grade${s.تقييم_تسميع ? '' : ' badge-none'}">${s.تقييم_تسميع || 'بلا تقييم'}</span>
             </div>
         </summary>
         <div class="card-body">
-            <div class="card-fields-grid">
+            <div class="card-fields-grid student-fields-grid">
                 <div class="form-group">
                     <label>اسم الطالب:</label>
                     <input type="text" value="${escapeHtml(s.name)}" placeholder="الاسم ثنائياً" aria-label="اسم الطالب" data-field="name" ${fieldVisibility['name_suggestions'] !== false ? 'list="knownNames"' : ''} autocomplete="off" oninput="update(${s.id},'name',this.value)" onchange="onNameCommitted(${s.id}, this)">

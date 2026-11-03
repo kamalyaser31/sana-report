@@ -123,19 +123,25 @@ function saveState() {
     updateDraftSelectUI();
 }
 
+let settingsOpener = null;
+
 function openSettingsModal() {
     VISIBILITY_FIELD_KEYS.forEach(k => {
         const el = document.getElementById(`vis_${k}`);
         if (el) el.checked = fieldVisibility[k] !== false;
     });
 
+    settingsOpener = document.activeElement;
     const modal = document.getElementById('settingsModal');
     if (modal) modal.style.display = 'flex';
+    document.getElementById('settingsModalTitle')?.closest('.modal-box')?.querySelector('input')?.focus();
 }
 
 function closeSettingsModal() {
     const modal = document.getElementById('settingsModal');
-    if (modal) modal.style.display = 'none';
+    if (!modal || modal.style.display === 'none') return;
+    modal.style.display = 'none';
+    if (settingsOpener?.isConnected) settingsOpener.focus();
 }
 
 function updateFieldVisibility() {

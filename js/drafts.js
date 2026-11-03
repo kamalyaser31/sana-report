@@ -58,10 +58,11 @@ function getActiveDraft() {
 }
 
 function formatArabicStudentCount(count) {
-    if (count === 1) return '1 طالب';
-    if (count === 2) return '2 طالبان';
+    if (count === 0) return 'بلا طلاب';
+    if (count === 1) return 'طالب واحد';
+    if (count === 2) return 'طالبان';
     if (count >= 3 && count <= 10) return `${count} طلاب`;
-    return `${count} طالباً`;
+    return `${count} طالباً`; // 11 and above take the singular accusative
 }
 
 // تذكير لا يملأ الخانة: الرقم لا يتغير وحده (قرار 2026-10-27).

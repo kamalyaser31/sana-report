@@ -1,12 +1,29 @@
 /**
  * منتقي المصحف الشريف المحلي دون اتصال (Offline Quran Picker)
  */
-let activePicker = { studentId: null, fieldKey: null, activeTab: 'surah' };
+let activePicker = { studentId: null, fieldKey: null, activeTab: 'surah', opener: null };
+
+function ayahCount(n) {
+    if (n === 1) return 'آية واحدة';
+    if (n === 2) return 'آيتان';
+    return n <= 10 ? `${n} آيات` : `${n} آية`;
+}
+
+/** Keeps a number box inside [min, max] and writes the kept value back, so the box shows what is used. */
+function clampInput(input, min, max, fallback) {
+    let n = parseInt(input?.value, 10);
+    if (Number.isNaN(n)) n = fallback;
+    n = Math.min(Math.max(n, min), max);
+    if (input && input.value !== '' && String(n) !== input.value) input.value = n;
+    return n;
+}
 
 function initQuranPickerOnce() {
     const surahSel = document.getElementById('pickerSurahSelect');
     if (surahSel && !surahSel.options.length && typeof QURAN_SURAHS !== 'undefined') {
-        surahSel.innerHTML = QURAN_SURAHS.map(s => `<option value="${s.id}">${s.id}. سورة ${s.name} (${s.verses} آية)</option>`).join('');
+        surahSel.innerHTML = QURAN_SURAHS.map(s => `<option value="${s.id}">${s.id}. سورة ${s.name} (${ayahCount(s.verses)})</option>`).join('');
+        // The «to» box starts at 10; Al-Fatiha has 7.
+        onSurahChange();
     }
 
     const juzSel = document.getElementById('pickerJuzSelect');
@@ -20,17 +37,21 @@ function openQuranPicker(studentId, fieldKey) {
     initQuranPickerOnce();
     activePicker.studentId = studentId;
     activePicker.fieldKey = fieldKey;
+    activePicker.opener = document.activeElement;
 
     const modal = document.getElementById('quranModal');
     if (modal) modal.style.display = 'flex';
 
     setQuranTab(activePicker.activeTab || 'surah');
     updateQuranPreview();
+    document.querySelector('#quranModal .tab-btn.active')?.focus();
 }
 
 function closeQuranPicker() {
     const modal = document.getElementById('quranModal');
-    if (modal) modal.style.display = 'none';
+    if (!modal || modal.style.display === 'none') return;
+    modal.style.display = 'none';
+    if (activePicker.opener?.isConnected) activePicker.opener.focus();
 }
 
 function setQuranTab(tab) {
@@ -122,8 +143,10 @@ function updateQuranPreview() {
     if (tab === 'surah') {
         const surahId = parseInt(document.getElementById('pickerSurahSelect')?.value || '1', 10);
         const surah = (typeof QURAN_SURAHS !== 'undefined' && QURAN_SURAHS.find(s => s.id === surahId)) || { name: 'الفاتحة', verses: 7 };
-        const fromA = parseInt(document.getElementById('pickerFromAyah')?.value || '1', 10);
-        const toA = parseInt(document.getElementById('pickerToAyah')?.value || `${surah.verses}`, 10);
+        // Only the upper limit is written back while typing; the order is mended in the text alone.
+        const a = clampInput(document.getElementById('pickerFromAyah'), 1, surah.verses, 1);
+        const b = clampInput(document.getElementById('pickerToAyah'), 1, surah.verses, surah.verses);
+        const fromA = Math.min(a, b), toA = Math.max(a, b);
 
         if (fromA === 1 && toA === surah.verses) {
             text = `سورة ${surah.name} كاملة`;
@@ -131,8 +154,9 @@ function updateQuranPreview() {
             text = `سورة ${surah.name} من (${fromA}:${toA})`;
         }
     } else if (tab === 'page') {
-        const fromP = parseInt(document.getElementById('pickerFromPage')?.value || '1', 10);
-        const toP = parseInt(document.getElementById('pickerToPage')?.value || `${fromP}`, 10);
+        const pa = clampInput(document.getElementById('pickerFromPage'), 1, 604, 1);
+        const pb = clampInput(document.getElementById('pickerToPage'), 1, 604, pa);
+        const fromP = Math.min(pa, pb), toP = Math.max(pa, pb);
         const surahFrom = typeof getSurahByPage === 'function' ? getSurahByPage(fromP) : { name: '', id: 1 };
         const surahTo = typeof getSurahByPage === 'function' ? getSurahByPage(toP) : { name: '', id: 1 };
 
@@ -186,4 +210,6 @@ function insertQuranSelection() {
         showToast(`تم إدراج: ${text}`);
     }
     closeQuranPicker();
+    // render() rebuilt the card, so the button that opened the picker is gone: focus goes to the field filled.
+    document.querySelector(`.student-card[data-id="${activePicker.studentId}"] [data-field="${activePicker.fieldKey}"]`)?.focus();
 }

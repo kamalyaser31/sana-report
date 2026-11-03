@@ -1,8 +1,8 @@
 # حالة المشروع (Project State) — sana-report
 
 - **الرابط:** `https://kamalyaser31.github.io/sana-report/`، والمستودع `https://github.com/kamalyaser31/sana-report`.
-- **كاش PWA:** `sana-report-v28` في `sw.js` (Network-First)؛ يُرفع رقمه مع كل تغيير في ملف يخدمه العامل، ومنه `guide.html`.
-- **تاريخ التحديث:** `2026-10-29`، والتاريخ في [CHANGELOG.md](./CHANGELOG.md).
+- **كاش PWA:** `sana-report-v29` في `sw.js` (Network-First)؛ يُرفع رقمه مع كل تغيير في ملف يخدمه العامل، ومنه `guide.html`.
+- **تاريخ التحديث:** `2026-11-03`، والتاريخ في [CHANGELOG.md](./CHANGELOG.md).
 
 ## البنية
 
@@ -24,6 +24,8 @@
 - **نص التقرير لا يتغير شكله،** لأن `sana-reports-automation` يحلّله.
 - **ما يُشترط قبل النسخ:** الاسم ثنائي حروفاً فقط بلا تكرار، والجنس والتقييم بلا افتراض، ورقم الحلقة إلزامي. والأسماء المعروفة في `sana_known_names` تُقترح بـ `datalist`.
 - **التاريخ** من `input type="date"`، يُحفظ في `sana_settings.dateIso`، ويُطبع بـ `formatReportDate`.
+- **PDF (2026-11-03):** صندوقه بخط الصفحة (`Readex Pro`) و`scale: 2`، و`drawArabicRtl` يرسم النص العربي من اليمين أثناء التصدير وحده؛ ورُفض `foreignObjectRendering` لأنه أخرج صفحة بيضاء.
+- **منتقي المصحف:** يمنع ما فوق آيات السورة و604 صفحة وهو يُكتب، ويصلح ترتيب «من» و«إلى» في النص وحده؛ ويعيد التركيز إلى الحقل بعد «إدراج».
 - **رقم الحلقة** لا يتغير وحده (2026-10-27)؛ وحقلا `lastSentHalaNum` و`lastSentOn` في المسودات القديمة لا يُقرآن.
 
 ## العمل المعلّق

@@ -174,6 +174,25 @@ function buildPdfHtml(sessionFields, studentsList) {
     `;
 }
 
+// html2canvas draws each Arabic word left-to-right, which moves its brackets and
+// colons to the wrong side; while the PDF is drawn, Arabic text is drawn right-to-left
+// from the same left edge. Returns the function that puts canvas drawing back.
+function drawArabicRtl() {
+    const proto = CanvasRenderingContext2D.prototype;
+    const fillText = proto.fillText;
+    proto.fillText = function (text, x, y, ...rest) {
+        // A bracket or colon beside a number ("7)") belongs to the Arabic line around it too.
+        if (!/[؀-ۿ]/.test(text) && !/^[\d\s().:،]+$/.test(text)) return fillText.call(this, text, x, y, ...rest);
+        const { direction, textAlign } = this;
+        this.direction = 'rtl';
+        this.textAlign = 'left';
+        fillText.call(this, text, x, y, ...rest);
+        this.direction = direction;
+        this.textAlign = textAlign;
+    };
+    return () => { proto.fillText = fillText; };
+}
+
 function exportPDF() {
     if (!students.length) return showToast('لا يوجد طلاب لتصدير التقرير');
     if (!validateReport().ok) return;
@@ -191,14 +210,19 @@ function exportPDF() {
     };
 
     const box = document.createElement('div');
-    box.style.cssText = 'padding:20px;font-family:sans-serif;direction:rtl;color:#111;background:#fff;';
+    // The page's own font: with the generic one, html2canvas measures the words narrower than the
+    // browser lays them out, which leaves wide gaps between them.
+    box.style.cssText = 'box-sizing:border-box;padding:20px;font-family:"Readex Pro",sans-serif;direction:rtl;color:#111;background:#fff;';
     box.innerHTML = buildPdfHtml(sessionFields, students);
     document.body.appendChild(box);
 
     const fname = `تقرير_سنا_${(getReportDateText() || 'يومي').replace(/[ /\\:]/g, '_')}.pdf`;
 
     if (typeof html2pdf !== 'undefined') {
-        html2pdf().set({ margin: 8, filename: fname, image: { type: 'jpeg', quality: 0.98 }, jsPDF: { unit: 'mm', format: 'a4' } }).from(box).save().then(() => box.remove()).catch(() => { box.remove(); window.print(); });
+        // scale 2 keeps print sharp.
+        const restore = drawArabicRtl();
+        html2pdf().set({ margin: 8, filename: fname, image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4' } }).from(box).save().then(() => { restore(); box.remove(); }).catch(() => { restore(); box.remove(); window.print(); });
     } else {
         box.remove();
         window.print();
