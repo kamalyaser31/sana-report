@@ -5,31 +5,30 @@ const FIHRIS_DATA_URL = './data/mushaf-hafs-madani-604.json';
 const MAX_SEARCH_RESULTS = 6;
 const OPENING_WORDS_COUNT = 4;
 const UTHMANI_WAQF_MARKS = /[\u06D6-\u06ED]/g;
+const PICKER_TABS = ['surah', 'page', 'juz'];
 
-let fihrisInstance = null;
-let fihrisPromise = null;
+let fihrisIndex = null;
+let fihrisLoadPromise = null;
 let pickerInitialized = false;
 let activePicker = {
     studentId: null,
     fieldKey: null,
     activeTab: 'surah',
     opener: null,
-    results: []
+    matches: []
 };
 
-function ayahCount(n) {
-    if (n === 1) return 'آية واحدة';
-    if (n === 2) return 'آيتان';
-    return n <= 10 ? `${n} آيات` : `${n} آية`;
+const byId = (id) => document.getElementById(id);
+
+function formatAyahCount(count) {
+    if (count === 1) return 'آية واحدة';
+    if (count === 2) return 'آيتان';
+    return count <= 10 ? `${count} آيات` : `${count} آية`;
 }
 
-function toLatinDigits(text) {
-    return typeof Fihris !== 'undefined' ? Fihris.toLatin(text ?? '') : String(text ?? '');
-}
-
-/** Strips Uthmani waqf marks and ornate parentheses so PDF (Readex Pro) and screen readers stay clean. */
-function cleanQuranText(text) {
-    return toLatinDigits(text)
+/** Strips Uthmani waqf marks and ornate parentheses so PDF (Readex Pro) and NVDA stay clean. */
+function cleanQuranDisplay(rawText) {
+    return Fihris.toLatin(rawText)
         .replace(UTHMANI_WAQF_MARKS, '')
         .replace(/\s*﴿\s*/g, ': ')
         .replace(/\s*﴾/g, '')
@@ -37,79 +36,75 @@ function cleanQuranText(text) {
         .trim();
 }
 
-function cleanOpening(entry, words = OPENING_WORDS_COUNT) {
-    return cleanQuranText(fihrisInstance.opening(entry, words));
+function formatCleanOpening(division) {
+    return cleanQuranDisplay(fihrisIndex.opening(division, OPENING_WORDS_COUNT));
 }
 
-function quarterLabel(rub) {
-    return `${fihrisInstance.quarterName(rub)} ${rub.hizb}`;
+function formatQuarterLabel(rub) {
+    return `${fihrisIndex.quarterName(rub)} ${rub.hizb}`;
 }
 
-function parseAyahKey(key) {
-    const [surah, ayah] = String(key || '1:1').split(':').map(Number);
-    return { surah: surah || 1, ayah: ayah || 1 };
+function parseAyahKey(ayahKey) {
+    const [surahNum, ayahNum] = String(ayahKey).split(':').map(Number);
+    return { surahNum, ayahNum };
 }
 
-/** Keeps a numeric text box inside [min, max], accepting Arabic-Indic and Western digits. */
-function clampInput(input, min, max, fallback) {
-    const normalized = toLatinDigits(input?.value || '').replace(/[^0-9]/g, '');
-    let n = parseInt(normalized, 10);
-    if (Number.isNaN(n)) n = fallback;
-    n = Math.min(Math.max(n, min), max);
-    if (input && input.value.trim() !== '' && String(n) !== normalized) {
-        input.value = String(n);
+/** Clamps a numeric input inside [min, max] while accepting Arabic-Indic and Western digits. */
+function clampInputValue(input, min, max, fallback) {
+    const normalized = Fihris.toLatin(input.value).replace(/[^0-9]/g, '');
+    let parsed = parseInt(normalized, 10);
+    if (Number.isNaN(parsed)) parsed = fallback;
+    parsed = Math.min(Math.max(parsed, min), max);
+    if (input.value.trim() !== '' && String(parsed) !== normalized) {
+        input.value = String(parsed);
     }
-    return n;
+    return parsed;
+}
+
+function readOrderedRange(fromId, toId, min, max, fallbackEnd) {
+    const first = clampInputValue(byId(fromId), min, max, min);
+    const second = clampInputValue(byId(toId), min, max, fallbackEnd ?? first);
+    return { start: Math.min(first, second), end: Math.max(first, second) };
 }
 
 function ensureFihrisLoaded() {
-    if (fihrisInstance) return Promise.resolve(fihrisInstance);
-    if (fihrisPromise) return fihrisPromise;
+    if (fihrisIndex) return Promise.resolve(fihrisIndex);
+    if (fihrisLoadPromise) return fihrisLoadPromise;
 
-    fihrisPromise = fetch(FIHRIS_DATA_URL)
-        .then((res) => {
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            return res.json();
+    fihrisLoadPromise = fetch(FIHRIS_DATA_URL)
+        .then((response) => {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json();
         })
-        .then((data) => {
-            if (typeof Fihris === 'undefined') throw new Error('Fihris not loaded');
-            fihrisInstance = Fihris.create(data);
-            return fihrisInstance;
+        .then((mushafJson) => {
+            fihrisIndex = Fihris.create(mushafJson);
+            return fihrisIndex;
         })
         .catch((err) => {
-            fihrisPromise = null;
+            fihrisLoadPromise = null;
             throw err;
         });
 
-    return fihrisPromise;
+    return fihrisLoadPromise;
 }
 
 function setPickerError(message) {
-    const errEl = document.getElementById('pickerLoadError');
-    const insertBtn = document.getElementById('pickerInsertBtn');
-    if (errEl) {
-        errEl.textContent = message || '';
-        errEl.hidden = !message;
-    }
-    if (insertBtn) insertBtn.disabled = Boolean(message);
+    const errorBanner = byId('pickerLoadError');
+    errorBanner.textContent = message;
+    errorBanner.hidden = !message;
+    byId('pickerInsertBtn').disabled = Boolean(message);
 }
 
 function initQuranPickerOnce() {
-    if (pickerInitialized || !fihrisInstance) return;
+    if (pickerInitialized) return;
 
-    const surahSel = document.getElementById('pickerSurahSelect');
-    if (surahSel) {
-        surahSel.innerHTML = fihrisInstance.data.surahs
-            .map((s) => `<option value="${s.n}">${s.n}. سورة ${s.name} (${ayahCount(s.ayahs)})</option>`)
-            .join('');
-    }
+    byId('pickerSurahSelect').innerHTML = fihrisIndex.data.surahs
+        .map((surah) => `<option value="${surah.n}">${surah.n}. سورة ${surah.name} (${formatAyahCount(surah.ayahs)})</option>`)
+        .join('');
 
-    const juzSel = document.getElementById('pickerJuzSelect');
-    if (juzSel) {
-        juzSel.innerHTML = fihrisInstance.data.juz
-            .map((j) => `<option value="${j.n}">الجزء ${j.n} (ص ${j.page})</option>`)
-            .join('');
-    }
+    byId('pickerJuzSelect').innerHTML = fihrisIndex.data.juz
+        .map((juz) => `<option value="${juz.n}">الجزء ${juz.n} (ص ${juz.page})</option>`)
+        .join('');
 
     pickerInitialized = true;
     onSurahChange();
@@ -121,19 +116,15 @@ async function openQuranPicker(studentId, fieldKey) {
     activePicker.fieldKey = fieldKey;
     activePicker.opener = document.activeElement;
 
-    const modal = document.getElementById('quranModal');
-    if (modal) modal.style.display = 'flex';
+    byId('quranModal').style.display = 'flex';
     clearPickerSearch();
     setPickerError('');
-
-    const searchInput = document.getElementById('pickerSearchInput');
-    if (searchInput) searchInput.focus();
+    byId('pickerSearchInput').focus();
 
     try {
         await ensureFihrisLoaded();
         initQuranPickerOnce();
-        setQuranTab(activePicker.activeTab || 'surah', { sync: false });
-        updateQuranPreview();
+        activateQuranTab(activePicker.activeTab || 'surah');
     } catch (err) {
         console.error('Failed to load fihris data:', err);
         setPickerError('تعذّر تحميل بيانات المصحف. افتح التطبيق عبر الخادم أو أعد المحاولة.');
@@ -141,510 +132,389 @@ async function openQuranPicker(studentId, fieldKey) {
 }
 
 function closeQuranPicker() {
-    const modal = document.getElementById('quranModal');
-    if (!modal || modal.style.display === 'none') return;
+    const modal = byId('quranModal');
+    if (modal.style.display === 'none') return;
     clearPickerSearch();
     modal.style.display = 'none';
     if (activePicker.opener?.isConnected) activePicker.opener.focus();
 }
 
-/** Resolves the current reference page (and optional ayah/endPage) from the active tab for cross-tab sync. */
-function getCurrentTabReference() {
-    if (!fihrisInstance) return null;
-    const tab = activePicker.activeTab;
+function getSelectedSurah() {
+    const surahNum = parseInt(byId('pickerSurahSelect').value || '1', 10);
+    return fihrisIndex.surah(surahNum) || fihrisIndex.surah(1);
+}
 
-    if (tab === 'surah') {
+function getSelectedJuzDivision() {
+    const juzNum = parseInt(byId('pickerJuzSelect').value || '1', 10);
+    const divisionKey = byId('pickerRubSelect').value || 'full';
+    if (divisionKey.startsWith('hizb_')) return fihrisIndex.hizb(parseInt(divisionKey.slice(5), 10));
+    if (divisionKey.startsWith('rub_')) return fihrisIndex.rub(parseInt(divisionKey.slice(4), 10));
+    return fihrisIndex.juz(juzNum);
+}
+
+function readCurrentTabReference() {
+    if (activePicker.activeTab === 'surah') {
         const surah = getSelectedSurah();
-        const a = clampInput(document.getElementById('pickerFromAyah'), 1, surah.ayahs, 1);
-        const b = clampInput(document.getElementById('pickerToAyah'), 1, surah.ayahs, surah.ayahs);
-        const fromA = Math.min(a, b);
-        const toA = Math.max(a, b);
-        const startPage = fihrisInstance.pageOf(`${surah.n}:${fromA}`);
-        const endPage = fihrisInstance.pageOf(`${surah.n}:${toA}`);
-        return { page: startPage, endPage, ayah: `${surah.n}:${fromA}` };
+        const range = readOrderedRange('pickerFromAyah', 'pickerToAyah', 1, surah.ayahs, surah.ayahs);
+        return {
+            page: fihrisIndex.pageOf(`${surah.n}:${range.start}`),
+            endPage: fihrisIndex.pageOf(`${surah.n}:${range.end}`),
+            ayahKey: `${surah.n}:${range.start}`
+        };
     }
-
-    if (tab === 'page') {
-        const pa = clampInput(document.getElementById('pickerFromPage'), fihrisInstance.first, fihrisInstance.last, 1);
-        const pb = clampInput(document.getElementById('pickerToPage'), fihrisInstance.first, fihrisInstance.last, pa);
-        const fromP = Math.min(pa, pb);
-        const toP = Math.max(pa, pb);
-        return { page: fromP, endPage: toP, ayah: fihrisInstance.where(fromP)?.first || null };
+    if (activePicker.activeTab === 'page') {
+        const range = readOrderedRange('pickerFromPage', 'pickerToPage', fihrisIndex.first, fihrisIndex.last);
+        return { page: range.start, endPage: range.end, ayahKey: fihrisIndex.where(range.start).first };
     }
-
-    if (tab === 'juz') {
-        const entry = getSelectedJuzEntry();
-        return entry ? { page: entry.page, endPage: entry.page, ayah: entry.ayah } : null;
-    }
-
-    return null;
+    const division = getSelectedJuzDivision();
+    return { page: division.page, endPage: division.page, ayahKey: division.ayah };
 }
 
-function applyReferenceToTab(tab, ref) {
-    if (!fihrisInstance || !ref || !ref.page) return;
-    const where = fihrisInstance.where(ref.page);
-    if (!where) return;
+function syncSurahFromReference(pageSyncRef, startLocation) {
+    const startAyah = parseAyahKey(pageSyncRef.ayahKey || startLocation.first);
+    const surah = fihrisIndex.surah(startAyah.surahNum) || startLocation.surahs[0];
+    const endLocation = fihrisIndex.where(Math.max(pageSyncRef.page, pageSyncRef.endPage)) || startLocation;
+    const endAyah = parseAyahKey(endLocation.last);
+    const toAyah = endAyah.surahNum === surah.n ? endAyah.ayahNum : surah.ayahs;
 
-    if (tab === 'page') {
-        const fromInput = document.getElementById('pickerFromPage');
-        const toInput = document.getElementById('pickerToPage');
-        if (fromInput) fromInput.value = String(ref.page);
-        if (toInput) toInput.value = String(Math.max(ref.page, ref.endPage || ref.page));
-        return;
-    }
+    byId('pickerSurahSelect').value = String(surah.n);
+    byId('pickerFromAyah').value = String(startAyah.ayahNum);
+    byId('pickerToAyah').value = String(Math.max(startAyah.ayahNum, toAyah));
+}
 
-    if (tab === 'surah') {
-        const start = parseAyahKey(ref.ayah || where.first);
-        const surah = fihrisInstance.surah(start.surah) || where.surahs[0];
-        if (!surah) return;
+function syncTargetTab(targetTab, pageSyncRef) {
+    const startLocation = fihrisIndex.where(pageSyncRef.page);
+    if (!startLocation) return;
 
-        const endWhere = fihrisInstance.where(Math.max(ref.page, ref.endPage || ref.page)) || where;
-        const end = parseAyahKey(endWhere.last);
-        const toAyah = end.surah === surah.n ? end.ayah : surah.ayahs;
-
-        const surahSel = document.getElementById('pickerSurahSelect');
-        const fromInput = document.getElementById('pickerFromAyah');
-        const toInput = document.getElementById('pickerToAyah');
-        if (surahSel) surahSel.value = String(surah.n);
-        if (fromInput) fromInput.value = String(start.ayah);
-        if (toInput) toInput.value = String(Math.max(start.ayah, toAyah));
-        return;
-    }
-
-    if (tab === 'juz') {
-        const juzSel = document.getElementById('pickerJuzSelect');
-        if (juzSel) juzSel.value = String(where.juz);
-        populateRubSelect(where.juz);
-        const rubSel = document.getElementById('pickerRubSelect');
-        if (rubSel && where.rub) rubSel.value = `rub_${where.rub.n}`;
+    if (targetTab === 'page') {
+        byId('pickerFromPage').value = String(pageSyncRef.page);
+        byId('pickerToPage').value = String(Math.max(pageSyncRef.page, pageSyncRef.endPage));
+    } else if (targetTab === 'surah') {
+        syncSurahFromReference(pageSyncRef, startLocation);
+    } else if (targetTab === 'juz') {
+        selectJuzDivision(startLocation.juz, `rub_${startLocation.rub.n}`);
     }
 }
 
-function setQuranTab(tab, options = {}) {
-    const shouldSync = options.sync !== false;
-    const previousTab = activePicker.activeTab;
-
-    if (shouldSync && fihrisInstance && previousTab && previousTab !== tab) {
-        const ref = getCurrentTabReference();
-        applyReferenceToTab(tab, ref);
-    }
-
+function activateQuranTab(tab) {
     activePicker.activeTab = tab;
-    ['surah', 'page', 'juz'].forEach((t) => {
-        const key = t.charAt(0).toUpperCase() + t.slice(1);
-        const btn = document.getElementById(`tab${key}Btn`);
-        const content = document.getElementById(`tab${key}Content`);
-        if (btn) {
-            btn.classList.toggle('active', t === tab);
-            btn.setAttribute('aria-selected', t === tab ? 'true' : 'false');
-        }
-        if (content) content.style.display = t === tab ? 'block' : 'none';
+    PICKER_TABS.forEach((tabId) => {
+        const suffix = tabId.charAt(0).toUpperCase() + tabId.slice(1);
+        const tabBtn = byId(`tab${suffix}Btn`);
+        tabBtn.classList.toggle('active', tabId === tab);
+        tabBtn.setAttribute('aria-selected', tabId === tab ? 'true' : 'false');
+        byId(`tab${suffix}Content`).style.display = tabId === tab ? 'block' : 'none';
     });
     updateQuranPreview();
 }
 
-function getSelectedSurah() {
-    const surahId = parseInt(document.getElementById('pickerSurahSelect')?.value || '1', 10);
-    return fihrisInstance?.surah(surahId) || { n: 1, name: 'الفاتحة', ayahs: 7, page: 1 };
+function setQuranTab(tab) {
+    if (fihrisIndex && activePicker.activeTab !== tab) {
+        syncTargetTab(tab, readCurrentTabReference());
+    }
+    activateQuranTab(tab);
 }
 
 function onSurahChange() {
-    if (!fihrisInstance) return;
+    if (!fihrisIndex) return;
     const surah = getSelectedSurah();
-    const fromInput = document.getElementById('pickerFromAyah');
-    const toInput = document.getElementById('pickerToAyah');
-    if (fromInput && toInput) {
-        const fromVal = clampInput(fromInput, 1, surah.ayahs, 1);
-        const toVal = parseInt(toLatinDigits(toInput.value).replace(/[^0-9]/g, ''), 10);
-        if (Number.isNaN(toVal) || toVal > surah.ayahs || toVal < fromVal) {
-            toInput.value = String(Math.min(Math.max(fromVal, 10), surah.ayahs));
-        }
+    const fromVal = clampInputValue(byId('pickerFromAyah'), 1, surah.ayahs, 1);
+    const toInput = byId('pickerToAyah');
+    const toVal = parseInt(Fihris.toLatin(toInput.value).replace(/[^0-9]/g, ''), 10);
+    if (Number.isNaN(toVal) || toVal > surah.ayahs || toVal < fromVal) {
+        toInput.value = String(Math.min(Math.max(fromVal, 10), surah.ayahs));
     }
     updateQuranPreview();
 }
 
 function setSurahRange(rangeType) {
-    if (!fihrisInstance) return;
-    const surah = getSelectedSurah();
-    const fromInput = document.getElementById('pickerFromAyah');
-    const toInput = document.getElementById('pickerToAyah');
-    if (!fromInput || !toInput) return;
-
-    if (rangeType === 'full') {
-        fromInput.value = '1';
-        toInput.value = String(surah.ayahs);
-    } else if (rangeType === 'firstHalf') {
-        fromInput.value = '1';
-        toInput.value = String(Math.max(1, Math.floor(surah.ayahs / 2)));
-    } else if (rangeType === 'secondHalf') {
-        fromInput.value = String(Math.min(surah.ayahs, Math.floor(surah.ayahs / 2) + 1));
-        toInput.value = String(surah.ayahs);
-    } else if (rangeType === 'first10') {
-        fromInput.value = '1';
-        toInput.value = String(Math.min(10, surah.ayahs));
-    }
+    if (!fihrisIndex) return;
+    const ayahs = getSelectedSurah().ayahs;
+    const mid = Math.floor(ayahs / 2);
+    const presets = {
+        full: [1, ayahs],
+        firstHalf: [1, Math.max(1, mid)],
+        secondHalf: [Math.min(ayahs, mid + 1), ayahs],
+        first10: [1, Math.min(10, ayahs)]
+    };
+    const [fromAyah, toAyah] = presets[rangeType] || [1, ayahs];
+    byId('pickerFromAyah').value = String(fromAyah);
+    byId('pickerToAyah').value = String(toAyah);
     updateQuranPreview();
 }
 
-function setPageRange(count) {
-    if (!fihrisInstance) return;
-    const fromP = clampInput(
-        document.getElementById('pickerFromPage'),
-        fihrisInstance.first,
-        fihrisInstance.last,
-        1
-    );
-    const toInput = document.getElementById('pickerToPage');
-    if (toInput) {
-        toInput.value = String(Math.min(fihrisInstance.last, fromP + count - 1));
-    }
+function setPageRange(pageCount) {
+    if (!fihrisIndex) return;
+    const fromPage = clampInputValue(byId('pickerFromPage'), fihrisIndex.first, fihrisIndex.last, fihrisIndex.first);
+    byId('pickerToPage').value = String(Math.min(fihrisIndex.last, fromPage + pageCount - 1));
     updateQuranPreview();
 }
 
 function populateRubSelect(juzNum) {
-    const rubSel = document.getElementById('pickerRubSelect');
-    if (!rubSel || !fihrisInstance) return;
-
-    const ahzab = fihrisInstance.data.hizb.filter((h) => h.juz === juzNum);
-    let opts = `<option value="full">كامل الجزء ${juzNum}</option>`;
-
-    ahzab.forEach((h) => {
-        opts += `<option value="hizb_${h.n}">الحزب ${h.n} كاملاً (ص ${h.page})</option>`;
-    });
-
-    ahzab.forEach((h) => {
-        fihrisInstance.quarters(h.n).forEach((r) => {
-            opts += `<option value="rub_${r.n}">${quarterLabel(r)}: ${cleanOpening(r)}</option>`;
+    const ahzab = fihrisIndex.data.hizb.filter((hizb) => hizb.juz === juzNum);
+    const options = [`<option value="full">كامل الجزء ${juzNum}</option>`];
+    ahzab.forEach((hizb) => options.push(`<option value="hizb_${hizb.n}">الحزب ${hizb.n} كاملاً (ص ${hizb.page})</option>`));
+    ahzab.forEach((hizb) => {
+        fihrisIndex.quarters(hizb.n).forEach((rub) => {
+            options.push(`<option value="rub_${rub.n}">${formatQuarterLabel(rub)}: ${formatCleanOpening(rub)}</option>`);
         });
     });
+    byId('pickerRubSelect').innerHTML = options.join('');
+}
 
-    rubSel.innerHTML = opts;
+function selectJuzDivision(juzNum, divisionKey) {
+    byId('pickerJuzSelect').value = String(juzNum);
+    populateRubSelect(juzNum);
+    byId('pickerRubSelect').value = divisionKey;
 }
 
 function onJuzChange() {
-    if (!fihrisInstance) return;
-    const juzNum = parseInt(document.getElementById('pickerJuzSelect')?.value || '1', 10);
-    populateRubSelect(juzNum);
+    if (!fihrisIndex) return;
+    populateRubSelect(parseInt(byId('pickerJuzSelect').value || '1', 10));
     updateQuranPreview();
 }
 
-function getSelectedJuzEntry() {
-    if (!fihrisInstance) return null;
-    const juzNum = parseInt(document.getElementById('pickerJuzSelect')?.value || '1', 10);
-    const rubVal = document.getElementById('pickerRubSelect')?.value || 'full';
-
-    if (rubVal === 'full') return fihrisInstance.juz(juzNum);
-    if (rubVal.startsWith('hizb_')) return fihrisInstance.hizb(parseInt(rubVal.slice(5), 10));
-    if (rubVal.startsWith('rub_')) return fihrisInstance.rub(parseInt(rubVal.slice(4), 10));
-    return fihrisInstance.juz(juzNum);
-}
-
-function collectSurahsInPages(fromP, toP) {
+function collectSurahsInPages(fromPage, toPage) {
     const seen = new Set();
-    const list = [];
-    for (let p = fromP; p <= toP; p++) {
-        const w = fihrisInstance.where(p);
-        if (!w) continue;
-        w.surahs.forEach((s) => {
-            if (s && !seen.has(s.n)) {
-                seen.add(s.n);
-                list.push(s);
+    const surahsInRange = [];
+    for (let pageNum = fromPage; pageNum <= toPage; pageNum++) {
+        fihrisIndex.where(pageNum).surahs.forEach((surah) => {
+            if (!seen.has(surah.n)) {
+                seen.add(surah.n);
+                surahsInRange.push(surah);
             }
         });
     }
-    return list;
+    return surahsInRange;
 }
 
-function formatSurahListLabel(surahs) {
-    if (!surahs.length) return '';
-    if (surahs.length === 1) return `سورة ${surahs[0].name}`;
-    if (surahs.length <= 3) return surahs.map((s) => s.name).join('، ');
-    return `${surahs[0].name} - ${surahs[surahs.length - 1].name}`;
+/** Cases: 1 surah -> "سورة X"; 2-3 surahs -> comma list; 4+ surahs -> "first - last" to keep report lines brief. */
+function formatSurahListLabel(surahsInRange) {
+    if (surahsInRange.length === 1) return `سورة ${surahsInRange[0].name}`;
+    if (surahsInRange.length <= 3) return surahsInRange.map((surah) => surah.name).join('، ');
+    return `${surahsInRange[0].name} - ${surahsInRange[surahsInRange.length - 1].name}`;
 }
 
-function formatPageAyahHint(fromP, toP, surahs) {
-    const firstWhere = fihrisInstance.where(fromP);
-    const lastWhere = fihrisInstance.where(toP);
-    if (!firstWhere || !lastWhere) return '';
+function formatPageAyahHint(fromPage, toPage, surahsInRange) {
+    const startAyah = parseAyahKey(fihrisIndex.where(fromPage).first);
+    const endAyah = parseAyahKey(fihrisIndex.where(toPage).last);
+    const startName = fihrisIndex.surah(startAyah.surahNum).name;
+    const endName = fihrisIndex.surah(endAyah.surahNum).name;
+    const ayahSummary = startAyah.surahNum === endAyah.surahNum
+        ? `سورة ${startName}: الآيات ${startAyah.ayahNum} – ${endAyah.ayahNum}`
+        : `من ${startName} (${startAyah.ayahNum}) إلى ${endName} (${endAyah.ayahNum})`;
 
-    const start = parseAyahKey(firstWhere.first);
-    const end = parseAyahKey(lastWhere.last);
-    const startSurah = fihrisInstance.surah(start.surah)?.name || '';
-    const endSurah = fihrisInstance.surah(end.surah)?.name || '';
+    return surahsInRange.length > 1 && surahsInRange.length <= 3
+        ? `${surahsInRange.map((surah) => surah.name).join('، ')} — ${ayahSummary}`
+        : ayahSummary;
+}
 
-    const ayahPart = start.surah === end.surah
-        ? `سورة ${startSurah}: الآيات ${start.ayah} – ${end.ayah}`
-        : `من ${startSurah} (${start.ayah}) إلى ${endSurah} (${end.ayah})`;
+function buildSurahPreview() {
+    const surah = getSelectedSurah();
+    const { start, end } = readOrderedRange('pickerFromAyah', 'pickerToAyah', 1, surah.ayahs, surah.ayahs);
+    const startPage = fihrisIndex.pageOf(`${surah.n}:${start}`);
+    const endPage = fihrisIndex.pageOf(`${surah.n}:${end}`);
+    return {
+        previewText: start === 1 && end === surah.ayahs
+            ? `سورة ${surah.name} كاملة`
+            : `سورة ${surah.name} من (${start}:${end})`,
+        hintId: 'surahPageInfo',
+        hintText: startPage === endPage
+            ? `الموضع في المصحف: صفحة ${startPage}`
+            : `الموضع في المصحف: من صفحة ${startPage} إلى صفحة ${endPage}`
+    };
+}
 
-    if (surahs.length > 1 && surahs.length <= 3) {
-        return `${surahs.map((s) => s.name).join('، ')} — ${ayahPart}`;
-    }
-    return ayahPart;
+function buildPagePreview() {
+    const { start, end } = readOrderedRange('pickerFromPage', 'pickerToPage', fihrisIndex.first, fihrisIndex.last);
+    const surahsInRange = collectSurahsInPages(start, end);
+    const surahLabel = formatSurahListLabel(surahsInRange);
+    return {
+        previewText: start === end
+            ? `الصفحة ${start} (${surahLabel})`
+            : `من صفحة ${start} إلى صفحة ${end} (${surahLabel})`,
+        hintId: 'pageSurahInfo',
+        hintText: formatPageAyahHint(start, end, surahsInRange)
+    };
+}
+
+function buildJuzPreview() {
+    const juzNum = parseInt(byId('pickerJuzSelect').value || '1', 10);
+    const divisionKey = byId('pickerRubSelect').value || 'full';
+    const division = getSelectedJuzDivision();
+
+    let previewText = `الجزء ${juzNum} كاملاً`;
+    if (divisionKey.startsWith('hizb_')) previewText = `الجزء ${juzNum} - الحزب ${division.n}`;
+    else if (divisionKey.startsWith('rub_')) previewText = `الجزء ${juzNum} - ${formatQuarterLabel(division)} (${formatCleanOpening(division)})`;
+
+    return {
+        previewText,
+        hintId: 'juzPageInfo',
+        hintText: `يبدأ في صفحة ${division.page} — ${formatCleanOpening(division)}`
+    };
+}
+
+function buildCurrentPreview() {
+    if (activePicker.activeTab === 'page') return buildPagePreview();
+    if (activePicker.activeTab === 'juz') return buildJuzPreview();
+    return buildSurahPreview();
 }
 
 function updateQuranPreview() {
-    if (!fihrisInstance) return '';
-    const tab = activePicker.activeTab || 'surah';
-    let text = '';
-
-    if (tab === 'surah') {
-        const surah = getSelectedSurah();
-        const a = clampInput(document.getElementById('pickerFromAyah'), 1, surah.ayahs, 1);
-        const b = clampInput(document.getElementById('pickerToAyah'), 1, surah.ayahs, surah.ayahs);
-        const fromA = Math.min(a, b);
-        const toA = Math.max(a, b);
-
-        text = (fromA === 1 && toA === surah.ayahs)
-            ? `سورة ${surah.name} كاملة`
-            : `سورة ${surah.name} من (${fromA}:${toA})`;
-
-        const p1 = fihrisInstance.pageOf(`${surah.n}:${fromA}`);
-        const p2 = fihrisInstance.pageOf(`${surah.n}:${toA}`);
-        const surahInfo = document.getElementById('surahPageInfo');
-        if (surahInfo) {
-            surahInfo.textContent = p1 === p2
-                ? `الموضع في المصحف: صفحة ${p1}`
-                : `الموضع في المصحف: من صفحة ${p1} إلى صفحة ${p2}`;
-        }
-    } else if (tab === 'page') {
-        const pa = clampInput(document.getElementById('pickerFromPage'), fihrisInstance.first, fihrisInstance.last, 1);
-        const pb = clampInput(document.getElementById('pickerToPage'), fihrisInstance.first, fihrisInstance.last, pa);
-        const fromP = Math.min(pa, pb);
-        const toP = Math.max(pa, pb);
-        const surahs = collectSurahsInPages(fromP, toP);
-        const surahLabel = formatSurahListLabel(surahs);
-
-        const infoEl = document.getElementById('pageSurahInfo');
-        if (infoEl) infoEl.textContent = formatPageAyahHint(fromP, toP, surahs);
-
-        text = fromP === toP
-            ? `الصفحة ${fromP} (${surahLabel})`
-            : `من صفحة ${fromP} إلى صفحة ${toP} (${surahLabel})`;
-    } else if (tab === 'juz') {
-        const juzNum = parseInt(document.getElementById('pickerJuzSelect')?.value || '1', 10);
-        const rubVal = document.getElementById('pickerRubSelect')?.value || 'full';
-        const entry = getSelectedJuzEntry();
-
-        if (rubVal === 'full') {
-            text = `الجزء ${juzNum} كاملاً`;
-        } else if (rubVal.startsWith('hizb_') && entry) {
-            text = `الجزء ${juzNum} - الحزب ${entry.n}`;
-        } else if (rubVal.startsWith('rub_') && entry) {
-            text = `الجزء ${juzNum} - ${quarterLabel(entry)} (${cleanOpening(entry)})`;
-        }
-
-        const juzInfo = document.getElementById('juzPageInfo');
-        if (juzInfo && entry) {
-            juzInfo.textContent = `يبدأ في صفحة ${entry.page} — ${cleanOpening(entry)}`;
-        }
-    }
-
-    const previewEl = document.getElementById('quranPreviewText');
-    if (previewEl) previewEl.textContent = text;
-    return text;
+    if (!fihrisIndex) return;
+    const { previewText, hintId, hintText } = buildCurrentPreview();
+    byId(hintId).textContent = hintText;
+    byId('quranPreviewText').textContent = previewText;
 }
-
-/* --- البحث السريع في المصحف --- */
 
 function announceSearchStatus(message) {
-    const statusEl = document.getElementById('pickerSearchStatus');
-    if (statusEl) statusEl.textContent = message;
+    byId('pickerSearchStatus').textContent = message;
 }
 
-function clearPickerSearch() {
-    const input = document.getElementById('pickerSearchInput');
-    const list = document.getElementById('pickerSearchResults');
-    if (input) input.value = '';
-    if (list) {
-        list.innerHTML = '';
-        list.hidden = true;
-    }
-    activePicker.results = [];
+function resetSearchResults() {
+    const resultsList = byId('pickerSearchResults');
+    resultsList.innerHTML = '';
+    resultsList.hidden = true;
+    activePicker.matches = [];
     announceSearchStatus('');
 }
 
-function formatSearchCount(n) {
-    if (n === 0) return 'لا نتائج مطابقة';
-    if (n === 1) return 'نتيجة واحدة، اضغط Enter للاختيار';
-    if (n === 2) return 'نتيجتان، اضغط Enter لاختيار الأولى';
-    return `${n} نتائج، اضغط Enter لاختيار الأولى`;
+function clearPickerSearch() {
+    byId('pickerSearchInput').value = '';
+    resetSearchResults();
+}
+
+function formatSearchCount(matchCount) {
+    if (matchCount === 0) return 'لا نتائج مطابقة';
+    if (matchCount === 1) return 'نتيجة واحدة، اضغط Enter للاختيار';
+    if (matchCount === 2) return 'نتيجتان، اضغط Enter لاختيار الأولى';
+    return `${matchCount} نتائج، اضغط Enter لاختيار الأولى`;
+}
+
+function buildSearchMatchItem(searchMatch, matchIndex) {
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'picker-search-item';
+
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'picker-search-item-title';
+    titleSpan.textContent = cleanQuranDisplay(searchMatch.title);
+
+    const subSpan = document.createElement('span');
+    subSpan.className = 'picker-search-item-sub';
+    subSpan.textContent = cleanQuranDisplay(searchMatch.sub);
+
+    button.append(titleSpan, subSpan);
+    button.addEventListener('click', () => applySearchMatch(matchIndex));
+    button.addEventListener('keydown', (event) => onSearchResultKeydown(event, matchIndex));
+    row.append(button);
+    return row;
 }
 
 function onPickerSearchInput() {
-    const input = document.getElementById('pickerSearchInput');
-    const list = document.getElementById('pickerSearchResults');
-    if (!input || !list || !fihrisInstance) return;
+    if (!fihrisIndex) return;
+    const query = byId('pickerSearchInput').value.trim();
+    const resultsList = byId('pickerSearchResults');
 
-    const q = input.value.trim();
-    if (!q) {
-        list.innerHTML = '';
-        list.hidden = true;
-        activePicker.results = [];
-        announceSearchStatus('');
+    if (!query) {
+        resetSearchResults();
         return;
     }
 
-    const found = fihrisInstance.places(q).slice(0, MAX_SEARCH_RESULTS);
-    activePicker.results = found;
-
-    if (!found.length) {
-        list.innerHTML = '';
-        list.hidden = true;
-        announceSearchStatus(formatSearchCount(0));
-        return;
-    }
-
-    list.innerHTML = '';
-    found.forEach((item, idx) => {
-        const li = document.createElement('li');
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'picker-search-item';
-        btn.dataset.idx = String(idx);
-
-        const titleSpan = document.createElement('span');
-        titleSpan.className = 'picker-search-item-title';
-        titleSpan.textContent = cleanQuranText(item.title);
-
-        const subSpan = document.createElement('span');
-        subSpan.className = 'picker-search-item-sub';
-        subSpan.textContent = cleanQuranText(item.sub);
-
-        btn.append(titleSpan, subSpan);
-        btn.addEventListener('click', () => applySearchResult(idx));
-        btn.addEventListener('keydown', (e) => onSearchResultKeydown(e, idx));
-        li.append(btn);
-        list.append(li);
-    });
-
-    list.hidden = false;
-    announceSearchStatus(formatSearchCount(found.length));
+    const matches = fihrisIndex.places(query).slice(0, MAX_SEARCH_RESULTS);
+    activePicker.matches = matches;
+    resultsList.replaceChildren(...matches.map(buildSearchMatchItem));
+    resultsList.hidden = matches.length === 0;
+    announceSearchStatus(formatSearchCount(matches.length));
 }
 
-function onPickerSearchKeydown(e) {
-    if (e.key === 'Enter' && activePicker.results.length) {
-        e.preventDefault();
-        applySearchResult(0);
-    } else if (e.key === 'ArrowDown' && activePicker.results.length) {
-        e.preventDefault();
+function onPickerSearchKeydown(event) {
+    if (event.key === 'Enter' && activePicker.matches.length) {
+        event.preventDefault();
+        applySearchMatch(0);
+    } else if (event.key === 'ArrowDown' && activePicker.matches.length) {
+        event.preventDefault();
         document.querySelector('#pickerSearchResults .picker-search-item')?.focus();
-    } else if (e.key === 'Escape' && e.currentTarget.value.trim()) {
-        e.preventDefault();
-        e.stopPropagation();
+    } else if (event.key === 'Escape' && event.currentTarget.value.trim()) {
+        event.preventDefault();
+        event.stopPropagation();
         clearPickerSearch();
     }
 }
 
-function onSearchResultKeydown(e, idx) {
-    const items = document.querySelectorAll('#pickerSearchResults .picker-search-item');
-    if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        items[Math.min(idx + 1, items.length - 1)]?.focus();
-    } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        if (idx === 0) document.getElementById('pickerSearchInput')?.focus();
-        else items[idx - 1]?.focus();
-    } else if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
+function onSearchResultKeydown(event, matchIndex) {
+    const buttons = document.querySelectorAll('#pickerSearchResults .picker-search-item');
+    if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        buttons[Math.min(matchIndex + 1, buttons.length - 1)]?.focus();
+    } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (matchIndex === 0) byId('pickerSearchInput').focus();
+        else buttons[matchIndex - 1]?.focus();
+    } else if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
         clearPickerSearch();
-        document.getElementById('pickerSearchInput')?.focus();
+        byId('pickerSearchInput').focus();
     }
 }
 
-function applySearchResult(idx) {
-    const item = activePicker.results[idx];
-    if (!item || !fihrisInstance) return;
+function resolveSearchTarget(searchMatch) {
+    if (searchMatch.kind === 'surah') {
+        const surah = fihrisIndex.surah(searchMatch.n);
+        byId('pickerSurahSelect').value = String(surah.n);
+        byId('pickerFromAyah').value = '1';
+        byId('pickerToAyah').value = String(Math.min(10, surah.ayahs));
+        return { tab: 'surah', focusTarget: byId('pickerFromAyah') };
+    }
+    if (searchMatch.kind === 'page') {
+        byId('pickerFromPage').value = String(searchMatch.n);
+        byId('pickerToPage').value = String(searchMatch.n);
+        return { tab: 'page', focusTarget: byId('pickerToPage') };
+    }
+    const juzNum = searchMatch.kind === 'juz'
+        ? searchMatch.n
+        : fihrisIndex[searchMatch.kind](searchMatch.n).juz;
+    const divisionKey = searchMatch.kind === 'juz' ? 'full' : `${searchMatch.kind}_${searchMatch.n}`;
+    selectJuzDivision(juzNum, divisionKey);
+    return { tab: 'juz', focusTarget: byId('pickerInsertBtn') };
+}
 
-    const chosenTitle = cleanQuranText(item.title);
+function applySearchMatch(matchIndex) {
+    const searchMatch = activePicker.matches[matchIndex];
+    if (!searchMatch) return;
+
+    const chosenTitle = cleanQuranDisplay(searchMatch.title);
     clearPickerSearch();
 
-    let focusTarget = null;
-
-    if (item.kind === 'surah') {
-        const surah = fihrisInstance.surah(item.n);
-        setQuranTab('surah', { sync: false });
-        const surahSel = document.getElementById('pickerSurahSelect');
-        const fromInput = document.getElementById('pickerFromAyah');
-        const toInput = document.getElementById('pickerToAyah');
-        if (surahSel) surahSel.value = String(item.n);
-        if (fromInput) fromInput.value = '1';
-        if (toInput && surah) toInput.value = String(Math.min(10, surah.ayahs));
-        updateQuranPreview();
-        focusTarget = fromInput;
-    } else if (item.kind === 'page') {
-        setQuranTab('page', { sync: false });
-        const fromInput = document.getElementById('pickerFromPage');
-        const toInput = document.getElementById('pickerToPage');
-        if (fromInput) fromInput.value = String(item.n);
-        if (toInput) toInput.value = String(item.n);
-        updateQuranPreview();
-        focusTarget = toInput;
-    } else if (item.kind === 'juz') {
-        setQuranTab('juz', { sync: false });
-        const juzSel = document.getElementById('pickerJuzSelect');
-        if (juzSel) juzSel.value = String(item.n);
-        populateRubSelect(item.n);
-        const rubSel = document.getElementById('pickerRubSelect');
-        if (rubSel) rubSel.value = 'full';
-        updateQuranPreview();
-        focusTarget = document.getElementById('pickerInsertBtn');
-    } else if (item.kind === 'hizb') {
-        const hizb = fihrisInstance.hizb(item.n);
-        if (hizb) {
-            setQuranTab('juz', { sync: false });
-            const juzSel = document.getElementById('pickerJuzSelect');
-            if (juzSel) juzSel.value = String(hizb.juz);
-            populateRubSelect(hizb.juz);
-            const rubSel = document.getElementById('pickerRubSelect');
-            if (rubSel) rubSel.value = `hizb_${hizb.n}`;
-            updateQuranPreview();
-            focusTarget = document.getElementById('pickerInsertBtn');
-        }
-    } else if (item.kind === 'rub') {
-        const rub = fihrisInstance.rub(item.n);
-        if (rub) {
-            setQuranTab('juz', { sync: false });
-            const juzSel = document.getElementById('pickerJuzSelect');
-            if (juzSel) juzSel.value = String(rub.juz);
-            populateRubSelect(rub.juz);
-            const rubSel = document.getElementById('pickerRubSelect');
-            if (rubSel) rubSel.value = `rub_${rub.n}`;
-            updateQuranPreview();
-            focusTarget = document.getElementById('pickerInsertBtn');
-        }
-    }
-
+    const { tab, focusTarget } = resolveSearchTarget(searchMatch);
+    activateQuranTab(tab);
     announceSearchStatus(`اختير ${chosenTitle}`);
-    if (focusTarget) {
-        focusTarget.focus();
-        if (typeof focusTarget.select === 'function') focusTarget.select();
-    }
+    focusTarget.focus();
+    if (typeof focusTarget.select === 'function') focusTarget.select();
 }
 
 function insertQuranSelection() {
-    const text = updateQuranPreview();
-    if (!text || !activePicker.studentId || !activePicker.fieldKey) {
+    if (!fihrisIndex || !activePicker.studentId || !activePicker.fieldKey) {
         closeQuranPicker();
         return;
     }
 
-    const s = students.find((x) => x.id === activePicker.studentId);
-    if (s) {
-        const existing = (s[activePicker.fieldKey] || '').trim();
-        s[activePicker.fieldKey] = existing ? `${existing}\n${text}` : text;
+    const { previewText } = buildCurrentPreview();
+    const student = students.find((candidate) => candidate.id === activePicker.studentId);
+    if (student && previewText) {
+        const existing = (student[activePicker.fieldKey] || '').trim();
+        student[activePicker.fieldKey] = existing ? `${existing}\n${previewText}` : previewText;
         saveState();
         render();
-        showToast(`تم إدراج: ${text}`);
+        showToast(`تم إدراج: ${previewText}`);
     }
     closeQuranPicker();
-    // render() rebuilt the card, so the button that opened the picker is gone: focus goes to the field filled.
+    // render() rebuilt the card, so the opener button is detached: focus moves to the filled field.
     document.querySelector(`.student-card[data-id="${activePicker.studentId}"] [data-field="${activePicker.fieldKey}"]`)?.focus();
 }
 
-// Preload mushaf data quietly after startup so opening the picker is instant.
-if (typeof document !== 'undefined') {
-    document.addEventListener('DOMContentLoaded', () => {
-        if (typeof Fihris !== 'undefined') ensureFihrisLoaded().catch(() => {});
-    });
-}
+document.addEventListener('DOMContentLoaded', () => {
+    ensureFihrisLoaded().catch((err) => console.warn('Fihris preload failed:', err));
+});
