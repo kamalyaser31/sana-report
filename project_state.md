@@ -1,7 +1,7 @@
 # حالة المشروع (Project State) — sana-report
 
 - **الرابط:** `https://kamalyaser31.github.io/sana-report/`، والمستودع `https://github.com/kamalyaser31/sana-report`.
-- **كاش PWA:** `sana-report-v31` في `sw.js` (Network-First)؛ يُرفع رقمه مع كل تغيير في ملف يخدمه العامل، ومنه `guide.html`.
+- **كاش PWA:** `sana-report-v32` في `sw.js` (Network-First)؛ يُرفع رقمه مع كل تغيير في ملف يخدمه العامل، ومنه `guide.html`.
 - **تاريخ التحديث:** `2026-12-14`، والتاريخ في [CHANGELOG.md](./CHANGELOG.md).
 
 ## البنية
@@ -30,4 +30,4 @@
 
 ## العمل المعلّق
 
-- تحديث `guide.html` و`USER_GUIDE.md` بوصف منتقي المصحف الجديد بعد تجربة كمال له بـ NVDA.
+لا شيء.
