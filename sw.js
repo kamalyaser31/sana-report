@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sana-report-v29';
+const CACHE_NAME = 'sana-report-v30';
 const ASSETS = [
   './',
   './index.html',
@@ -15,12 +15,11 @@ const ASSETS = [
   './js/render.js',
   './js/students.js',
   './js/report.js',
+  './js/fihris.js',
   './js/quran.js',
   './js/app.js',
-  './js/quran-data.js',
   './js/html2pdf.bundle.min.js',
-  './data/quran_surahs.json',
-  './data/quran_juzs.json',
+  './data/mushaf-hafs-madani-604.json',
   './assets/icon.svg'
 ];
 

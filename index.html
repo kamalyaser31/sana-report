@@ -16,7 +16,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Readex+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/styles.css">
     <script src="js/html2pdf.bundle.min.js"></script>
-    <script src="js/quran-data.js"></script>
+    <script src="js/fihris.js" defer></script>
     <script src="js/constants.js" defer></script>
     <script src="js/state.js" defer></script>
     <script src="js/ui.js" defer></script>
@@ -142,12 +142,23 @@
             <h3 id="quranModalTitle"><span aria-hidden="true">📖 </span>المصحف الشريف</h3>
             <button type="button" class="modal-close-btn" onclick="closeQuranPicker()" aria-label="إغلاق">✕</button>
         </header>
+        <div class="picker-search-wrap">
+            <label for="pickerSearchInput" class="sr-only">بحث سريع في المصحف</label>
+            <input type="search" id="pickerSearchInput" class="picker-search-input"
+                   placeholder="بحث: سورة، صفحة، جزء 3، حزب 5، أو مطلع ربع..."
+                   autocomplete="off"
+                   oninput="onPickerSearchInput()"
+                   onkeydown="onPickerSearchKeydown(event)">
+            <p id="pickerSearchStatus" class="sr-only" aria-live="polite" aria-atomic="true"></p>
+            <ul id="pickerSearchResults" class="picker-search-results" aria-label="نتائج البحث" hidden></ul>
+        </div>
         <div class="modal-tabs" role="tablist">
             <button type="button" class="tab-btn active" id="tabSurahBtn" role="tab" aria-selected="true" aria-controls="tabSurahContent" onclick="setQuranTab('surah')">السورة والآيات</button>
             <button type="button" class="tab-btn" id="tabPageBtn" role="tab" aria-selected="false" aria-controls="tabPageContent" onclick="setQuranTab('page')">الصفحات</button>
             <button type="button" class="tab-btn" id="tabJuzBtn" role="tab" aria-selected="false" aria-controls="tabJuzContent" onclick="setQuranTab('juz')">الأجزاء والأرباع</button>
         </div>
         <div class="modal-body">
+            <p id="pickerLoadError" class="picker-error" role="alert" hidden></p>
             <!-- تبويب السورة والآيات -->
             <div id="tabSurahContent">
                 <div class="form-group">
@@ -157,13 +168,14 @@
                 <div class="two-col-grid">
                     <div class="form-group">
                         <label for="pickerFromAyah">من آية:</label>
-                        <input type="number" id="pickerFromAyah" min="1" value="1" oninput="updateQuranPreview()">
+                        <input type="text" inputmode="numeric" dir="ltr" id="pickerFromAyah" value="1" oninput="updateQuranPreview()">
                     </div>
                     <div class="form-group">
                         <label for="pickerToAyah">إلى آية:</label>
-                        <input type="number" id="pickerToAyah" min="1" value="10" oninput="updateQuranPreview()">
+                        <input type="text" inputmode="numeric" dir="ltr" id="pickerToAyah" value="7" oninput="updateQuranPreview()">
                     </div>
                 </div>
+                <div id="surahPageInfo" class="picker-hint"></div>
                 <div class="quick-chips">
                     <button type="button" class="chip-btn" onclick="setSurahRange('full')">كامل السورة</button>
                     <button type="button" class="chip-btn" onclick="setSurahRange('firstHalf')">النصف الأول</button>
@@ -177,14 +189,14 @@
                 <div class="two-col-grid">
                     <div class="form-group">
                         <label for="pickerFromPage">من صفحة:</label>
-                        <input type="number" id="pickerFromPage" min="1" max="604" value="1" oninput="updateQuranPreview()">
+                        <input type="text" inputmode="numeric" dir="ltr" id="pickerFromPage" value="1" oninput="updateQuranPreview()">
                     </div>
                     <div class="form-group">
                         <label for="pickerToPage">إلى صفحة:</label>
-                        <input type="number" id="pickerToPage" min="1" max="604" value="1" oninput="updateQuranPreview()">
+                        <input type="text" inputmode="numeric" dir="ltr" id="pickerToPage" value="1" oninput="updateQuranPreview()">
                     </div>
                 </div>
-                <div id="pageSurahInfo" style="font-size:0.85rem;color:var(--primary);font-weight:bold;margin-top:4px;"></div>
+                <div id="pageSurahInfo" class="picker-hint"></div>
                 <div class="quick-chips">
                     <button type="button" class="chip-btn" onclick="setPageRange(1)">صفحة واحدة</button>
                     <button type="button" class="chip-btn" onclick="setPageRange(2)">وجهان (ورقة)</button>
@@ -200,9 +212,10 @@
                     <select id="pickerJuzSelect" onchange="onJuzChange()"></select>
                 </div>
                 <div class="form-group">
-                    <label for="pickerRubSelect">الربع:</label>
+                    <label for="pickerRubSelect">الحزب أو الربع:</label>
                     <select id="pickerRubSelect" onchange="updateQuranPreview()"></select>
                 </div>
+                <div id="juzPageInfo" class="picker-hint"></div>
             </div>
 
             <!-- المعاينة الحية -->
@@ -213,7 +226,7 @@
         </div>
         <footer class="modal-footer">
             <button type="button" onclick="closeQuranPicker()" class="btn btn-outline btn-sm">إلغاء</button>
-            <button type="button" onclick="insertQuranSelection()" class="btn btn-success btn-sm">إدراج ✓</button>
+            <button type="button" id="pickerInsertBtn" onclick="insertQuranSelection()" class="btn btn-success btn-sm">إدراج ✓</button>
         </footer>
     </div>
 </div>

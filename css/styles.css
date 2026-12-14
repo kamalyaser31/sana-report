@@ -150,8 +150,20 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); }
 .two-col-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .picker-preview-box { background: var(--bg-body); border: 1px dashed var(--primary); border-radius: 8px; padding: 12px 14px; margin-top: 14px; font-size: 0.92rem; }
 .picker-preview-label { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.picker-search-wrap { position: relative; padding: 10px 20px; background: var(--bg-subtle); border-bottom: 1px solid var(--border); }
+.picker-search-input { min-height: 40px; padding: 8px 12px; font-size: 0.95rem; }
+.picker-search-results { list-style: none; margin: 8px 0 0; padding: 4px; background: var(--bg-card); border: 1px solid var(--border-input); border-radius: var(--radius); max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.picker-search-results[hidden] { display: none; }
+.picker-search-item { width: 100%; text-align: start; background: transparent; border: none; border-radius: 6px; padding: 8px 10px; cursor: pointer; font-family: inherit; color: var(--text); display: flex; flex-direction: column; gap: 2px; min-height: 40px; }
+.picker-search-item:hover, .picker-search-item:focus-visible { background: var(--primary-light); }
+.picker-search-item-title { font-size: 0.92rem; font-weight: 600; color: var(--text); }
+.picker-search-item-sub { font-size: 0.8rem; color: var(--text-muted); }
+.picker-hint { font-size: 0.85rem; color: var(--primary); font-weight: 600; margin-top: 6px; min-height: 1.4em; }
+.picker-error { margin: 0 0 12px; padding: 10px 12px; border: 2px solid var(--danger); border-radius: 6px; color: var(--danger-text); background: var(--bg-subtle); font-size: 0.88rem; font-weight: 600; }
+.picker-error[hidden] { display: none; }
 /* A steady height, so the box does not jump between the picker's tabs. */
-#quranModal .modal-box { min-height: min(560px, 90vh); }
+#quranModal .modal-box { min-height: min(580px, 90vh); }
 .modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; background: var(--bg-header); border-top: 1px solid var(--border); }
 
 /* Floating Toast Notification */
