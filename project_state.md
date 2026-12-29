@@ -1,8 +1,8 @@
 # حالة المشروع (Project State) — sana-report
 
 - **الرابط:** `https://kamalyaser31.github.io/sana-report/`، والمستودع `https://github.com/kamalyaser31/sana-report`.
-- **كاش PWA:** `sana-report-v32` في `sw.js` (Network-First)؛ يُرفع رقمه مع كل تغيير في ملف يخدمه العامل، ومنه `guide.html`.
-- **تاريخ التحديث:** `2026-12-14`، والتاريخ في [CHANGELOG.md](./CHANGELOG.md).
+- **كاش PWA:** `sana-report-v33` في `sw.js` (Network-First)؛ يُرفع رقمه مع كل تغيير في ملف يخدمه العامل، ومنه `guide.html`.
+- **تاريخ التحديث:** `2026-12-29`، والتاريخ في [CHANGELOG.md](./CHANGELOG.md).
 
 ## البنية
 
