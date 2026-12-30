@@ -15,7 +15,6 @@ const DEFAULT_FIELD_VISIBILITY = {
     'مراجعة': true,
     'ملاحظات': true,
     'وسام': true,
-    'تنبيه': true,
     'quran_picker': true,
     'name_suggestions': true,
     'date_picker': true,

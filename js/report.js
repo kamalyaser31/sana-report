@@ -18,28 +18,6 @@ function pdfRating(rating) {
     return rating ? ` (تقييم: ${rating})` : '';
 }
 
-// «عبد الله محمد» يُنادى «عبد الله»، و«أم محمد» كنيتها كاملة، و«نور الدين علي» «نور الدين».
-const NAME_PREFIXES = ['عبد', 'أم', 'ام', 'أبو', 'ابو', 'أمة', 'امة'];
-const NAME_SUFFIXES = ['الله', 'الرحمن', 'الدين', 'الإسلام', 'الاسلام', 'الزهراء', 'الحق'];
-
-function firstNameOf(fullName) {
-    const [first = '', second = ''] = normalizeName(fullName).split(' ');
-    const isCompound = NAME_PREFIXES.includes(first) || NAME_SUFFIXES.includes(second);
-    return isCompound ? `${first} ${second}`.trim() : first;
-}
-
-/** نص الوسام بحسب الفئة والجنس؛ والعبارة المحفوظة في مسودة قديمة تُطبع كما هي. */
-function awardText(s) {
-    const award = AWARDS.find(a => a.id === s.وسام);
-    if (!award) return s.وسام.trim();
-    if (document.getElementById('studentCategory')?.value === 'كبار') return award.adult;
-    return award[s.gender === 'male' ? 'male' : 'female'].replace('{name}', () => firstNameOf(s.name));
-}
-
-function alertText(s) {
-    return ALERTS.find(a => a.id === s.تنبيه)?.title || s.تنبيه;
-}
-
 function formatStudent(s) {
     const isMale = s.gender === 'male';
     const vis = k => fieldVisibility[k] !== false;
@@ -51,9 +29,7 @@ function formatStudent(s) {
     if (vis('مراجعة') && s.مراجعة?.trim()) res += `الماضي المطلوب:\n${s.مراجعة.trim()}\n━━━━━━━━━━━━━━━\n`;
     if (vis('ماضي_قريب_جديد') && s.ماضي_قريب_جديد?.trim()) res += `الماضي القريب المطلوب:\n${s.ماضي_قريب_جديد.trim()}\n━━━━━━━━━━━━━━━\n`;
     if (vis('ملاحظات') && s.ملاحظات?.trim()) res += `ملاحظات:\n${s.ملاحظات.trim().replace(/يسمع/g, isMale ? 'يسمع' : 'تسمع').replace(/يستمر/g, isMale ? 'يستمر' : 'تستمر')}\n━━━━━━━━━━━━━━━\n`;
-    // التنبيه قبل الوسام وبعده فاصل، فلا يحسبه محلل الشيتات وساماً.
-    if (vis('تنبيه') && s.تنبيه) res += `التنبيه:\n${alertText(s)}\n━━━━━━━━━━━━━━━\n`;
-    if (vis('وسام') && s.وسام?.trim()) res += `الوسام:\n${awardText(s)}\n`;
+    if (vis('وسام') && s.وسام?.trim()) res += `الوسام:\n${s.وسام.trim()}\n`;
     return res.replace(/\n━━━━━━━━━━━━━━━\n$/, '');
 }
 
@@ -180,8 +156,7 @@ function buildPdfHtml(sessionFields, studentsList) {
             ${(fieldVisibility['مراجعة'] !== false && s.مراجعة) ? `<div><strong>الماضي المطلوب:</strong> ${escapeHtml(s.مراجعة)}</div>` : ''}
             ${(fieldVisibility['ماضي_قريب_جديد'] !== false && s.ماضي_قريب_جديد) ? `<div><strong>الماضي القريب المطلوب:</strong> ${escapeHtml(s.ماضي_قريب_جديد)}</div>` : ''}
             ${(fieldVisibility['ملاحظات'] !== false && s.ملاحظات) ? `<div><strong>ملاحظات:</strong> ${escapeHtml(s.ملاحظات)}</div>` : ''}
-            ${(fieldVisibility['تنبيه'] !== false && s.تنبيه) ? `<div style="font-weight:bold;"><strong>التنبيه:</strong> ${escapeHtml(alertText(s))}</div>` : ''}
-            ${(fieldVisibility['وسام'] !== false && s.وسام) ? `<div style="color:#d97706;font-weight:bold;"><strong>الوسام:</strong> ${escapeHtml(awardText(s))}</div>` : ''}
+            ${(fieldVisibility['وسام'] !== false && s.وسام) ? `<div style="color:#d97706;font-weight:bold;"><strong>الوسام:</strong> ${escapeHtml(s.وسام)}</div>` : ''}
         </div>
     `).join('');
 

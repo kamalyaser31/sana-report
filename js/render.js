@@ -14,16 +14,6 @@ function isFieldVisible(k) {
     return fieldVisibility[k] !== false;
 }
 
-// الخيار نص، أو {id, title} يُحفظ رمزه ويُعرض عنوانه.
-function buildOptionsHtml(f, selected) {
-    const options = f.opts.map(o => o.id ? { value: o.id, label: o.title } : { value: o, label: o || f.def });
-    // المسودات القديمة تحفظ عبارة الوسام نفسها، فتبقى مختارة كما هي.
-    if (selected && !options.some(o => o.value === selected)) options.push({ value: selected, label: selected });
-    return options
-        .map(o => `<option value="${escapeHtml(o.value)}" ${o.value === (selected || '') ? 'selected' : ''}>${escapeHtml(o.label)}</option>`)
-        .join('');
-}
-
 function buildStudentFieldHtml(f, s) {
     const isQuranField = ['تسميع', 'ماضي_قريب', 'مراجعة_قديمة', 'حفظ', 'ماضي_قريب_جديد', 'مراجعة'].includes(f.k);
     const showQuranBtn = isQuranField && (fieldVisibility['quran_picker'] !== false);
@@ -36,11 +26,11 @@ function buildStudentFieldHtml(f, s) {
     const inputHtml = f.t === 'area'
         ? `<textarea placeholder="${f.ph}" aria-label="${name}" data-field="${f.k}" oninput="update(${s.id},'${f.k}',this.value)">${escapeHtml(s[f.k])}</textarea>`
         : `<select aria-label="${name}" data-field="${f.k}" onchange="update(${s.id},'${f.k}',this.value)">
-            ${buildOptionsHtml(f, s[f.k])}
+            ${f.opts.map(o => `<option value="${escapeHtml(o)}" ${s[f.k] === o ? 'selected' : ''}>${o || f.def}</option>`).join('')}
            </select>`;
 
     // Long notes and award texts take the whole row, so a long award is not cut short.
-    const wide = ['ملاحظات', 'وسام', 'تنبيه'].includes(f.k) ? ' full-width' : '';
+    const wide = ['ملاحظات', 'وسام'].includes(f.k) ? ' full-width' : '';
     return `
     <div class="form-group${wide}">
         <div class="field-header">
