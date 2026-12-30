@@ -397,7 +397,7 @@ function schedulePreviewAnnouncement() {
 function cancelPreviewAnnouncement() {
     clearTimeout(activePicker.announceTimer);
     activePicker.limitMessage = '';
-    byId('pickerPreviewStatus').textContent = '';
+    announce('pickerPreviewStatus', '');
 }
 
 function announceSearchStatus(message) {

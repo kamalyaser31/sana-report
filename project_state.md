@@ -34,4 +34,4 @@
 
 ## العمل المعلّق
 
-فرع `feat/report-recommendations` ينتظر تجربة كمال بـ NVDA قبل الدمج والنشر ([task.md](./task.md)).
+لا شيء.
