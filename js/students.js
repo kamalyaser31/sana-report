@@ -18,7 +18,8 @@ function addStudent() {
         ماضي_قريب_جديد: '',
         مراجعة: '',
         ملاحظات: '',
-        وسام: ''
+        وسام: '',
+        تنبيه: ''
     });
     openIds.add(id);
     saveState();
@@ -29,10 +30,17 @@ function addStudent() {
 function removeStudent(id) {
     const s = students.find(x => x.id === id);
     if (confirm(`هل أنت متأكد من حذف بيانات ${s?.name || 'الطالب'}؟`)) {
+        const index = students.indexOf(s);
         students = students.filter(x => x.id !== id);
         openIds.delete(id);
         saveState();
         render();
+        // render() أعاد بناء البطاقات فضاع التركيز: إلى الطالب التالي، ثم السابق، ثم زر الإضافة.
+        const neighbour = students[Math.min(index, students.length - 1)];
+        const target = neighbour
+            ? document.querySelector(`.student-card[data-id="${neighbour.id}"] summary`)
+            : document.querySelector('#studentsList .empty-state button');
+        target?.focus();
     }
 }
 
@@ -41,7 +49,10 @@ function renderStudentHeader(id) {
     if (!s) return;
     const card = document.querySelector(`.student-card[data-id="${id}"]`);
     if (!card) return;
-    card.querySelector('.student-name-display').textContent = s.name.trim() || 'طالب جديد';
+    const displayName = studentDisplayName(s);
+    card.querySelector('.student-name-display').textContent = displayName;
+    card.querySelector('.btn-copy-student').setAttribute('aria-label', `نسخ ${displayName}`);
+    card.querySelector('.btn-remove-student').setAttribute('aria-label', `حذف ${displayName}`);
     const genderBadge = card.querySelector('.badge-gender');
     genderBadge.className = `badge badge-gender badge-${s.gender || 'none'}`;
     genderBadge.textContent = genderLabel(s.gender);
@@ -121,20 +132,10 @@ function clearAll() {
 
     students = [];
     openIds.clear();
-    if (current) {
-        current.students = [];
-        current.halaNum = '';
-        current.studentCategory = 'أطفال';
-        current.halaType = 'صباحية';
-    }
 
     // تصفير حقول الجلسة مع استثناء اسم المعلم
     document.getElementById('reportDate').value = todayKey();
-    document.getElementById('studentCategory').value = 'أطفال';
-    document.getElementById('halaType').value = 'صباحية';
-    document.getElementById('durationHours').value = '1';
-    document.getElementById('durationMinutes').value = '0';
-    document.getElementById('halaNum').value = '';
+    showSessionFields({});
 
     saveState();
     render();
@@ -144,6 +145,10 @@ function clearAll() {
 function rolloverStudent(id) {
     const s = students.find(x => x.id === id);
     if (!s) return;
+    // تدوير خانات فارغة يمسح التسميع، كما يقع إن ضُغط الزر مرتين.
+    if (![s.حفظ, s.مراجعة, s.ماضي_قريب_جديد].some(text => text?.trim())) {
+        return showToast('لا يوجد واجب جديد لتدويره');
+    }
     if (!confirm(`تدوير واجبات ${s.name || 'الطالب'}؟\n- الحفظ الجديد → التسميع\n- الماضي المطلوب → الماضي\n- الماضي القريب المطلوب → الماضي القريب`)) return;
 
     s.تسميع = s.حفظ || '';
@@ -154,10 +159,12 @@ function rolloverStudent(id) {
     s.مراجعة = '';
     s.ملاحظات = '';
     s.وسام = '';
+    s.تنبيه = '';
     s.تقييم_تسميع = '';
     s.تقييم_ماضي_قريب = '';
     s.تقييم_مراجعة = '';
     saveState();
     render();
+    document.querySelector(`.student-card[data-id="${id}"] .btn-rollover`)?.focus();
     showToast(`تم تدوير واجبات ${s.name || 'الطالب'} بنجاح ✓`);
 }

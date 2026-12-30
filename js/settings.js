@@ -81,8 +81,6 @@ function loadSettings() {
     const activeDraft = typeof getActiveDraft === 'function' ? getActiveDraft() : null;
     document.getElementById('studentCategory').value = activeDraft?.studentCategory || s.studentCategory || 'أطفال';
     document.getElementById('halaType').value = activeDraft?.halaType || s.halaType || 'صباحية';
-    document.getElementById('durationHours').value = s.durationHours !== undefined ? s.durationHours : '1';
-    document.getElementById('durationMinutes').value = s.durationMinutes !== undefined ? s.durationMinutes : '0';
     document.getElementById('halaNum').value = activeDraft?.halaNum || s.halaNum || '';
 
     const details = document.getElementById('settingsDetails');
@@ -101,9 +99,7 @@ function saveState() {
     const current = getActiveDraft();
     if (current) {
         current.students = students;
-        current.halaNum = document.getElementById('halaNum')?.value || '';
-        current.studentCategory = document.getElementById('studentCategory')?.value || 'أطفال';
-        current.halaType = document.getElementById('halaType')?.value || 'صباحية';
+        Object.assign(current, readSessionFields());
     }
     localStorage.setItem('sana_drafts', JSON.stringify(drafts));
     localStorage.setItem('sana_data', JSON.stringify(students));
@@ -113,8 +109,6 @@ function saveState() {
         teacherName: document.getElementById('teacherName')?.value || '',
         studentCategory: document.getElementById('studentCategory')?.value || '',
         halaType: document.getElementById('halaType')?.value || '',
-        durationHours: document.getElementById('durationHours')?.value || '',
-        durationMinutes: document.getElementById('durationMinutes')?.value || '',
         halaNum: document.getElementById('halaNum')?.value || ''
     }));
     updateSettingsSummary();

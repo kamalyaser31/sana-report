@@ -10,18 +10,50 @@ function formatDurationText(hours, minutes) {
     return '0 دقيقة';
 }
 
+function ratingLine(rating) {
+    return rating ? `\nالتقييم: ${rating}` : '';
+}
+
+function pdfRating(rating) {
+    return rating ? ` (تقييم: ${rating})` : '';
+}
+
+// «عبد الله محمد» يُنادى «عبد الله»، و«أم محمد» كنيتها كاملة، و«نور الدين علي» «نور الدين».
+const NAME_PREFIXES = ['عبد', 'أم', 'ام', 'أبو', 'ابو', 'أمة', 'امة'];
+const NAME_SUFFIXES = ['الله', 'الرحمن', 'الدين', 'الإسلام', 'الاسلام', 'الزهراء', 'الحق'];
+
+function firstNameOf(fullName) {
+    const [first = '', second = ''] = normalizeName(fullName).split(' ');
+    const isCompound = NAME_PREFIXES.includes(first) || NAME_SUFFIXES.includes(second);
+    return isCompound ? `${first} ${second}`.trim() : first;
+}
+
+/** نص الوسام بحسب الفئة والجنس؛ والعبارة المحفوظة في مسودة قديمة تُطبع كما هي. */
+function awardText(s) {
+    const award = AWARDS.find(a => a.id === s.وسام);
+    if (!award) return s.وسام.trim();
+    if (document.getElementById('studentCategory')?.value === 'كبار') return award.adult;
+    return award[s.gender === 'male' ? 'male' : 'female'].replace('{name}', () => firstNameOf(s.name));
+}
+
+function alertText(s) {
+    return ALERTS.find(a => a.id === s.تنبيه)?.title || s.تنبيه;
+}
+
 function formatStudent(s) {
     const isMale = s.gender === 'male';
     const vis = k => fieldVisibility[k] !== false;
     let res = `${isMale ? 'الطالب' : 'الطالبة'}: ${s.name.trim() || 'بدون اسم'}\n\n`;
-    if (vis('تسميع') && s.تسميع?.trim()) res += `التسميع:\n${s.تسميع.trim()}\nالتقييم: ${s.تقييم_تسميع || 'ممتاز'}\n━━━━━━━━━━━━━━━\n`;
-    if (vis('مراجعة_قديمة') && s.مراجعة_قديمة?.trim()) res += `الماضي:\n${s.مراجعة_قديمة.trim()}\nالتقييم: ${s.تقييم_مراجعة || 'ممتاز'}\n━━━━━━━━━━━━━━━\n`;
-    if (vis('ماضي_قريب') && s.ماضي_قريب?.trim()) res += `الماضي القريب:\n${s.ماضي_قريب.trim()}\nالتقييم: ${s.تقييم_ماضي_قريب || 'ممتاز'}\n━━━━━━━━━━━━━━━\n`;
+    if (vis('تسميع') && s.تسميع?.trim()) res += `التسميع:\n${s.تسميع.trim()}${ratingLine(s.تقييم_تسميع)}\n━━━━━━━━━━━━━━━\n`;
+    if (vis('مراجعة_قديمة') && s.مراجعة_قديمة?.trim()) res += `الماضي:\n${s.مراجعة_قديمة.trim()}${ratingLine(s.تقييم_مراجعة)}\n━━━━━━━━━━━━━━━\n`;
+    if (vis('ماضي_قريب') && s.ماضي_قريب?.trim()) res += `الماضي القريب:\n${s.ماضي_قريب.trim()}${ratingLine(s.تقييم_ماضي_قريب)}\n━━━━━━━━━━━━━━━\n`;
     if (vis('حفظ') && s.حفظ?.trim()) res += `الحفظ الجديد:\n${s.حفظ.trim()}\n━━━━━━━━━━━━━━━\n`;
     if (vis('مراجعة') && s.مراجعة?.trim()) res += `الماضي المطلوب:\n${s.مراجعة.trim()}\n━━━━━━━━━━━━━━━\n`;
     if (vis('ماضي_قريب_جديد') && s.ماضي_قريب_جديد?.trim()) res += `الماضي القريب المطلوب:\n${s.ماضي_قريب_جديد.trim()}\n━━━━━━━━━━━━━━━\n`;
     if (vis('ملاحظات') && s.ملاحظات?.trim()) res += `ملاحظات:\n${s.ملاحظات.trim().replace(/يسمع/g, isMale ? 'يسمع' : 'تسمع').replace(/يستمر/g, isMale ? 'يستمر' : 'تستمر')}\n━━━━━━━━━━━━━━━\n`;
-    if (vis('وسام') && s.وسام?.trim()) res += `الوسام:\n${s.وسام.trim()}\n`;
+    // التنبيه قبل الوسام وبعده فاصل، فلا يحسبه محلل الشيتات وساماً.
+    if (vis('تنبيه') && s.تنبيه) res += `التنبيه:\n${alertText(s)}\n━━━━━━━━━━━━━━━\n`;
+    if (vis('وسام') && s.وسام?.trim()) res += `الوسام:\n${awardText(s)}\n`;
     return res.replace(/\n━━━━━━━━━━━━━━━\n$/, '');
 }
 
@@ -139,16 +171,17 @@ function buildPdfHtml(sessionFields, studentsList) {
         <div style="border:1px solid #006655;border-radius:5px;padding:10px;margin-bottom:10px;page-break-inside:avoid;font-size:13px;line-height:1.5;">
             <div style="display:flex;justify-content:space-between;border-bottom:1px solid #eee;padding-bottom:4px;margin-bottom:6px;font-weight:bold;color:#006655;">
                 <span>${i + 1}. ${s.gender === 'male' ? 'الطالب' : 'الطالبة'}: ${escapeHtml(s.name) || 'بدون اسم'}</span>
-                ${fieldVisibility['تسميع'] !== false ? `<span>التقييم: ${s.تقييم_تسميع || 'ممتاز'}</span>` : ''}
+                ${fieldVisibility['تسميع'] !== false && s.تسميع?.trim() && s.تقييم_تسميع ? `<span>التقييم: ${s.تقييم_تسميع}</span>` : ''}
             </div>
-            ${(fieldVisibility['تسميع'] !== false && s.تسميع) ? `<div><strong>التسميع:</strong> ${escapeHtml(s.تسميع)} (تقييم: ${s.تقييم_تسميع || 'ممتاز'})</div>` : ''}
-            ${(fieldVisibility['مراجعة_قديمة'] !== false && s.مراجعة_قديمة) ? `<div><strong>الماضي:</strong> ${escapeHtml(s.مراجعة_قديمة)} (تقييم: ${s.تقييم_مراجعة || 'ممتاز'})</div>` : ''}
-            ${(fieldVisibility['ماضي_قريب'] !== false && s.ماضي_قريب) ? `<div><strong>الماضي القريب:</strong> ${escapeHtml(s.ماضي_قريب)} (تقييم: ${s.تقييم_ماضي_قريب || 'ممتاز'})</div>` : ''}
+            ${(fieldVisibility['تسميع'] !== false && s.تسميع) ? `<div><strong>التسميع:</strong> ${escapeHtml(s.تسميع)}${pdfRating(s.تقييم_تسميع)}</div>` : ''}
+            ${(fieldVisibility['مراجعة_قديمة'] !== false && s.مراجعة_قديمة) ? `<div><strong>الماضي:</strong> ${escapeHtml(s.مراجعة_قديمة)}${pdfRating(s.تقييم_مراجعة)}</div>` : ''}
+            ${(fieldVisibility['ماضي_قريب'] !== false && s.ماضي_قريب) ? `<div><strong>الماضي القريب:</strong> ${escapeHtml(s.ماضي_قريب)}${pdfRating(s.تقييم_ماضي_قريب)}</div>` : ''}
             ${(fieldVisibility['حفظ'] !== false && s.حفظ) ? `<div><strong>الحفظ الجديد:</strong> ${escapeHtml(s.حفظ)}</div>` : ''}
             ${(fieldVisibility['مراجعة'] !== false && s.مراجعة) ? `<div><strong>الماضي المطلوب:</strong> ${escapeHtml(s.مراجعة)}</div>` : ''}
             ${(fieldVisibility['ماضي_قريب_جديد'] !== false && s.ماضي_قريب_جديد) ? `<div><strong>الماضي القريب المطلوب:</strong> ${escapeHtml(s.ماضي_قريب_جديد)}</div>` : ''}
             ${(fieldVisibility['ملاحظات'] !== false && s.ملاحظات) ? `<div><strong>ملاحظات:</strong> ${escapeHtml(s.ملاحظات)}</div>` : ''}
-            ${(fieldVisibility['وسام'] !== false && s.وسام) ? `<div style="color:#d97706;font-weight:bold;"><strong>الوسام:</strong> ${escapeHtml(s.وسام)}</div>` : ''}
+            ${(fieldVisibility['تنبيه'] !== false && s.تنبيه) ? `<div style="font-weight:bold;"><strong>التنبيه:</strong> ${escapeHtml(alertText(s))}</div>` : ''}
+            ${(fieldVisibility['وسام'] !== false && s.وسام) ? `<div style="color:#d97706;font-weight:bold;"><strong>الوسام:</strong> ${escapeHtml(awardText(s))}</div>` : ''}
         </div>
     `).join('');
 

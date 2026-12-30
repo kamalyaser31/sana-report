@@ -92,7 +92,7 @@
                 </div>
                 <div class="form-group">
                     <label for="durationHours">الساعات:</label>
-                    <input type="number" id="durationHours" min="0" max="5" value="1" placeholder="ساعة" aria-label="الساعات">
+                    <input type="number" id="durationHours" min="0" max="5" value="0" placeholder="ساعة" aria-label="الساعات">
                 </div>
                 <div class="form-group">
                     <label for="durationMinutes">الدقائق:</label>
@@ -222,6 +222,7 @@
             <div class="picker-preview-box">
                 <div class="picker-preview-label">النص الناتج:</div>
                 <strong id="quranPreviewText" style="color:var(--primary);">...</strong>
+                <p id="pickerPreviewStatus" class="sr-only" aria-live="polite" aria-atomic="true"></p>
             </div>
         </div>
         <footer class="modal-footer">
@@ -275,6 +276,10 @@
                     <input type="checkbox" id="vis_وسام" onchange="updateFieldVisibility()">
                     <span>الوسام</span>
                 </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="vis_تنبيه" onchange="updateFieldVisibility()">
+                    <span>التنبيه</span>
+                </label>
                 <hr style="border:none;border-top:1px solid var(--border);margin:8px 0;">
                 <label class="checkbox-label" style="color:var(--primary);">
                     <input type="checkbox" id="vis_quran_picker" onchange="updateFieldVisibility()">
@@ -309,6 +314,8 @@
         </footer>
     </div>
 </div>
+
+<p id="toastLive" class="sr-only" role="status" aria-atomic="true"></p>
 
 </body>
 </html>

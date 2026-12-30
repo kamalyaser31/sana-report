@@ -4,6 +4,7 @@
 const FIHRIS_DATA_URL = './data/mushaf-hafs-madani-604.json';
 const MAX_SEARCH_RESULTS = 6;
 const OPENING_WORDS_COUNT = 4;
+const PREVIEW_ANNOUNCE_DELAY_MS = 700;
 const UTHMANI_WAQF_MARKS = /[\u06D6-\u06ED]/g;
 const PICKER_TABS = ['surah', 'page', 'juz'];
 
@@ -15,7 +16,9 @@ let activePicker = {
     fieldKey: null,
     activeTab: 'surah',
     opener: null,
-    matches: []
+    matches: [],
+    limitMessage: '',
+    announceTimer: null
 };
 
 const byId = (id) => document.getElementById(id);
@@ -49,11 +52,18 @@ function parseAyahKey(ayahKey) {
     return { surahNum, ayahNum };
 }
 
+function formatLimitMessage(input) {
+    if (input.id.endsWith('Page')) return `آخر صفحة في المصحف ${fihrisIndex.last}`;
+    const surah = getSelectedSurah();
+    return `سورة ${surah.name} ${formatAyahCount(surah.ayahs)} فقط`;
+}
+
 /** Clamps a numeric input inside [min, max] while accepting Arabic-Indic and Western digits. */
 function clampInputValue(input, min, max, fallback) {
     const normalized = Fihris.toLatin(input.value).replace(/[^0-9]/g, '');
     let parsed = parseInt(normalized, 10);
     if (Number.isNaN(parsed)) parsed = fallback;
+    if (parsed > max) activePicker.limitMessage = formatLimitMessage(input);
     parsed = Math.min(Math.max(parsed, min), max);
     if (input.value.trim() !== '' && String(parsed) !== normalized) {
         input.value = String(parsed);
@@ -125,6 +135,7 @@ async function openQuranPicker(studentId, fieldKey) {
         await ensureFihrisLoaded();
         initQuranPickerOnce();
         activateQuranTab(activePicker.activeTab || 'surah');
+        cancelPreviewAnnouncement();
     } catch (err) {
         console.error('Failed to load fihris data:', err);
         setPickerError('تعذّر تحميل بيانات المصحف. افتح التطبيق عبر الخادم أو أعد المحاولة.');
@@ -135,6 +146,7 @@ function closeQuranPicker() {
     const modal = byId('quranModal');
     if (modal.style.display === 'none') return;
     clearPickerSearch();
+    cancelPreviewAnnouncement();
     modal.style.display = 'none';
     if (activePicker.opener?.isConnected) activePicker.opener.focus();
 }
@@ -365,6 +377,27 @@ function updateQuranPreview() {
     const { previewText, hintId, hintText } = buildCurrentPreview();
     byId(hintId).textContent = hintText;
     byId('quranPreviewText').textContent = previewText;
+    schedulePreviewAnnouncement();
+}
+
+function spokenPreview() {
+    return byId('quranPreviewText').textContent.replace(/\((\d+):(\d+)\)/, '$1 إلى $2');
+}
+
+// Waits for a pause in typing, so the result is spoken once and not at every digit.
+function schedulePreviewAnnouncement() {
+    clearTimeout(activePicker.announceTimer);
+    activePicker.announceTimer = setTimeout(() => {
+        const message = [activePicker.limitMessage, spokenPreview()].filter(Boolean).join('. ');
+        activePicker.limitMessage = '';
+        announce('pickerPreviewStatus', message);
+    }, PREVIEW_ANNOUNCE_DELAY_MS);
+}
+
+function cancelPreviewAnnouncement() {
+    clearTimeout(activePicker.announceTimer);
+    activePicker.limitMessage = '';
+    byId('pickerPreviewStatus').textContent = '';
 }
 
 function announceSearchStatus(message) {
@@ -485,12 +518,12 @@ function applySearchMatch(matchIndex) {
     const searchMatch = activePicker.matches[matchIndex];
     if (!searchMatch) return;
 
-    const chosenTitle = cleanQuranDisplay(searchMatch.title);
     clearPickerSearch();
 
     const { tab, focusTarget } = resolveSearchTarget(searchMatch);
     activateQuranTab(tab);
-    announceSearchStatus(`اختير ${chosenTitle}`);
+    cancelPreviewAnnouncement();
+    announceSearchStatus(`اختير ${spokenPreview()}`);
     focusTarget.focus();
     if (typeof focusTarget.select === 'function') focusTarget.select();
 }

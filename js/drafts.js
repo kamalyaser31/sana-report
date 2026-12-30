@@ -1,6 +1,27 @@
 /**
  * منظومة إدارة مسودات الحلقات المتعددة (Multi-Session Drafts)
  */
+// حقول الجلسة التي تحفظها كل مسودة وحدها. والمدة تبدأ صفراً ليكتبها المعلم، فالتقرير لا يخرج والمدة صفر.
+const SESSION_FIELD_DEFAULTS = {
+    halaNum: '',
+    studentCategory: 'أطفال',
+    halaType: 'صباحية',
+    durationHours: '0',
+    durationMinutes: '0'
+};
+
+function readSessionFields() {
+    return Object.fromEntries(Object.entries(SESSION_FIELD_DEFAULTS)
+        .map(([id, initial]) => [id, document.getElementById(id)?.value || initial]));
+}
+
+function showSessionFields(draft) {
+    Object.entries(SESSION_FIELD_DEFAULTS).forEach(([id, initial]) => {
+        const el = document.getElementById(id);
+        if (el) el.value = draft[id] || initial;
+    });
+}
+
 function initDrafts() {
     const saved = localStorage.getItem('sana_drafts');
     if (saved) {
@@ -36,21 +57,11 @@ function initDrafts() {
     activeDraftId = activeDraft.id;
     students = activeDraft.students || [];
 
-    const halaNumEl = document.getElementById('halaNum');
-    if (halaNumEl) {
-        halaNumEl.value = activeDraft.halaNum || '';
-    }
-    const catEl = document.getElementById('studentCategory');
-    if (catEl) {
-        catEl.value = activeDraft.studentCategory || 'أطفال';
-    }
-    const typeEl = document.getElementById('halaType');
-    if (typeEl) {
-        typeEl.value = activeDraft.halaType || 'صباحية';
-    }
+    showSessionFields(activeDraft);
 
     openIds = new Set(students.length ? [students[0].id] : []);
     updateDraftSelectUI();
+    updateSettingsSummary();
 }
 
 function getActiveDraft() {
@@ -104,9 +115,7 @@ function onDraftChange(newId) {
     const current = getActiveDraft();
     if (current) {
         current.students = students;
-        current.halaNum = document.getElementById('halaNum')?.value || '';
-        current.studentCategory = document.getElementById('studentCategory')?.value || 'أطفال';
-        current.halaType = document.getElementById('halaType')?.value || 'صباحية';
+        Object.assign(current, readSessionFields());
     }
 
     activeDraftId = newId;
@@ -116,18 +125,7 @@ function onDraftChange(newId) {
     students = nextDraft.students || [];
     openIds = new Set(students.length ? [students[0].id] : []);
 
-    const halaNumEl = document.getElementById('halaNum');
-    if (halaNumEl) {
-        halaNumEl.value = nextDraft.halaNum || '';
-    }
-    const catEl = document.getElementById('studentCategory');
-    if (catEl) {
-        catEl.value = nextDraft.studentCategory || 'أطفال';
-    }
-    const typeEl = document.getElementById('halaType');
-    if (typeEl) {
-        typeEl.value = nextDraft.halaType || 'صباحية';
-    }
+    showSessionFields(nextDraft);
 
     localStorage.setItem('sana_drafts', JSON.stringify(drafts));
     localStorage.setItem('sana_data', JSON.stringify(students));
@@ -146,17 +144,13 @@ function createNewDraftPrompt() {
     const current = getActiveDraft();
     if (current) {
         current.students = students;
-        current.halaNum = document.getElementById('halaNum')?.value || '';
-        current.studentCategory = document.getElementById('studentCategory')?.value || 'أطفال';
-        current.halaType = document.getElementById('halaType')?.value || 'صباحية';
+        Object.assign(current, readSessionFields());
     }
 
     const newDraft = {
         id: 'draft_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4),
         name: name.trim(),
-        halaNum: '',
-        studentCategory: 'أطفال',
-        halaType: 'صباحية',
+        ...SESSION_FIELD_DEFAULTS,
         students: []
     };
 
@@ -165,18 +159,7 @@ function createNewDraftPrompt() {
     students = newDraft.students;
     openIds = new Set();
 
-    const halaNumEl = document.getElementById('halaNum');
-    if (halaNumEl) {
-        halaNumEl.value = '';
-    }
-    const catEl = document.getElementById('studentCategory');
-    if (catEl) {
-        catEl.value = 'أطفال';
-    }
-    const typeEl = document.getElementById('halaType');
-    if (typeEl) {
-        typeEl.value = 'صباحية';
-    }
+    showSessionFields(newDraft);
 
     localStorage.setItem('sana_drafts', JSON.stringify(drafts));
     localStorage.setItem('sana_active_draft_id', activeDraftId);
@@ -219,18 +202,7 @@ function deleteCurrentDraftConfirm() {
     students = drafts[0].students || [];
     openIds = new Set(students.length ? [students[0].id] : []);
 
-    const halaNumEl = document.getElementById('halaNum');
-    if (halaNumEl) {
-        halaNumEl.value = drafts[0].halaNum || '';
-    }
-    const catEl = document.getElementById('studentCategory');
-    if (catEl) {
-        catEl.value = drafts[0].studentCategory || 'أطفال';
-    }
-    const typeEl = document.getElementById('halaType');
-    if (typeEl) {
-        typeEl.value = drafts[0].halaType || 'صباحية';
-    }
+    showSessionFields(drafts[0]);
 
     localStorage.setItem('sana_drafts', JSON.stringify(drafts));
     localStorage.setItem('sana_active_draft_id', activeDraftId);

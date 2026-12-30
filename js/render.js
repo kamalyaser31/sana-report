@@ -14,6 +14,16 @@ function isFieldVisible(k) {
     return fieldVisibility[k] !== false;
 }
 
+// الخيار نص، أو {id, title} يُحفظ رمزه ويُعرض عنوانه.
+function buildOptionsHtml(f, selected) {
+    const options = f.opts.map(o => o.id ? { value: o.id, label: o.title } : { value: o, label: o || f.def });
+    // المسودات القديمة تحفظ عبارة الوسام نفسها، فتبقى مختارة كما هي.
+    if (selected && !options.some(o => o.value === selected)) options.push({ value: selected, label: selected });
+    return options
+        .map(o => `<option value="${escapeHtml(o.value)}" ${o.value === (selected || '') ? 'selected' : ''}>${escapeHtml(o.label)}</option>`)
+        .join('');
+}
+
 function buildStudentFieldHtml(f, s) {
     const isQuranField = ['تسميع', 'ماضي_قريب', 'مراجعة_قديمة', 'حفظ', 'ماضي_قريب_جديد', 'مراجعة'].includes(f.k);
     const showQuranBtn = isQuranField && (fieldVisibility['quran_picker'] !== false);
@@ -26,11 +36,11 @@ function buildStudentFieldHtml(f, s) {
     const inputHtml = f.t === 'area'
         ? `<textarea placeholder="${f.ph}" aria-label="${name}" data-field="${f.k}" oninput="update(${s.id},'${f.k}',this.value)">${escapeHtml(s[f.k])}</textarea>`
         : `<select aria-label="${name}" data-field="${f.k}" onchange="update(${s.id},'${f.k}',this.value)">
-            ${f.opts.map(o => `<option value="${escapeHtml(o)}" ${s[f.k] === o ? 'selected' : ''}>${o || f.def}</option>`).join('')}
+            ${buildOptionsHtml(f, s[f.k])}
            </select>`;
 
     // Long notes and award texts take the whole row, so a long award is not cut short.
-    const wide = ['ملاحظات', 'وسام'].includes(f.k) ? ' full-width' : '';
+    const wide = ['ملاحظات', 'وسام', 'تنبيه'].includes(f.k) ? ' full-width' : '';
     return `
     <div class="form-group${wide}">
         <div class="field-header">
@@ -41,6 +51,10 @@ function buildStudentFieldHtml(f, s) {
     </div>`;
 }
 
+function studentDisplayName(s) {
+    return s.name.trim() || 'طالب جديد';
+}
+
 function genderLabel(gender) {
     if (gender === 'male') return 'ذكر';
     if (gender === 'female') return 'أنثى';
@@ -48,6 +62,7 @@ function genderLabel(gender) {
 }
 
 function buildStudentCardHtml(s, idx, isOpen, visibleFields) {
+    const displayName = escapeHtml(studentDisplayName(s));
     const fieldsHtml = visibleFields.map(f => buildStudentFieldHtml(f, s)).join('');
 
     return `
@@ -55,7 +70,7 @@ function buildStudentCardHtml(s, idx, isOpen, visibleFields) {
         <summary class="card-header">
             <div class="card-header-info">
                 <span class="student-index-badge">${idx + 1}</span>
-                <strong class="student-name-display">${escapeHtml(s.name) || 'طالب جديد'}</strong>
+                <h2 class="student-name-display">${displayName}</h2>
                 <span class="badge badge-gender badge-${s.gender || 'none'}">${genderLabel(s.gender)}</span>
                 <span class="badge badge-grade${s.تقييم_تسميع ? '' : ' badge-none'}">${s.تقييم_تسميع || 'بلا تقييم'}</span>
             </div>
@@ -77,10 +92,10 @@ function buildStudentCardHtml(s, idx, isOpen, visibleFields) {
                 ${fieldsHtml}
             </div>
             <footer class="card-actions">
-                <button type="button" onclick="copySingle(${s.id}, event)" class="btn btn-primary btn-sm">نسخ</button>
+                <button type="button" onclick="copySingle(${s.id}, event)" class="btn btn-primary btn-sm btn-copy-student" aria-label="نسخ ${displayName}">نسخ</button>
                 ${fieldVisibility['send_parent'] !== false ? `<button type="button" onclick="sendToParent(${s.id})" class="btn btn-outline btn-sm" style="border-color:var(--primary);color:var(--primary);">أرسل لوليّ الأمر</button>` : ''}
-                <button type="button" onclick="rolloverStudent(${s.id})" class="btn btn-outline btn-sm" style="border-color:var(--primary);color:var(--primary);" aria-label="تدوير الواجبات">تدوير الواجبات</button>
-                <button type="button" onclick="removeStudent(${s.id})" class="btn btn-danger btn-sm">حذف</button>
+                <button type="button" onclick="rolloverStudent(${s.id})" class="btn btn-outline btn-sm btn-rollover" style="border-color:var(--primary);color:var(--primary);" aria-label="تدوير الواجبات">تدوير الواجبات</button>
+                <button type="button" onclick="removeStudent(${s.id})" class="btn btn-danger btn-sm btn-remove-student" aria-label="حذف ${displayName}">حذف</button>
             </footer>
         </div>
     </details>`;
