@@ -3,11 +3,6 @@
  * يمنع هنا ما كان سجل الطلاب في منظومة الأتمتة يصلحه بعد وصوله.
  */
 const NAME_LETTERS_ONLY = /^[\p{L}\p{M} ]+$/u;
-const RATED_FIELDS = [
-    { text: 'تسميع', rating: 'تقييم_تسميع', label: 'تقييم التسميع' },
-    { text: 'مراجعة_قديمة', rating: 'تقييم_مراجعة', label: 'تقييم الماضي' },
-    { text: 'ماضي_قريب', rating: 'تقييم_ماضي_قريب', label: 'تقييم الماضي القريب' }
-];
 
 function normalizeName(name) {
     return String(name || '').replace(/[\s​-‏؜﻿]+/g, ' ').trim();
@@ -37,9 +32,9 @@ function studentProblem(s, index) {
     if (s.gender !== 'male' && s.gender !== 'female') {
         return { field: 'gender', message: `${studentLabel(s, index)}: اختر الجنس.` };
     }
-    for (const f of RATED_FIELDS) {
+    for (const f of RECITED_FIELDS) {
         if (fieldVisibility[f.text] !== false && s[f.text]?.trim() && !s[f.rating]) {
-            return { field: f.rating, message: `${studentLabel(s, index)}: اختر ${f.label}.` };
+            return { field: f.rating, message: `${studentLabel(s, index)}: اختر تقييم ${f.label}.` };
         }
     }
     return null;

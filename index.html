@@ -246,10 +246,10 @@
             <div class="settings-checklist">
                 <label class="checkbox-label">
                     <input type="checkbox" id="vis_تسميع" onchange="updateFieldVisibility()">
-                    <span>التسميع</span>
+                    <span>الحاضر</span>
                 </label>
                 <label class="checkbox-label">
-                    <input type="checkbox" id="vis_مراجعة_قديمة" onchange="updateFieldVisibility()">
+                    <input type="checkbox" id="vis_ماضي" onchange="updateFieldVisibility()">
                     <span>الماضي</span>
                 </label>
                 <label class="checkbox-label">
@@ -257,16 +257,24 @@
                     <span>الماضي القريب</span>
                 </label>
                 <label class="checkbox-label">
+                    <input type="checkbox" id="vis_مراجعة_قديمة" onchange="updateFieldVisibility()">
+                    <span>الماضي البعيد</span>
+                </label>
+                <label class="checkbox-label">
                     <input type="checkbox" id="vis_حفظ" onchange="updateFieldVisibility()">
                     <span>الحفظ الجديد</span>
                 </label>
                 <label class="checkbox-label">
-                    <input type="checkbox" id="vis_مراجعة" onchange="updateFieldVisibility()">
-                    <span>الماضي المطلوب</span>
+                    <input type="checkbox" id="vis_ماضي_مقرر" onchange="updateFieldVisibility()">
+                    <span>الماضي المقرر</span>
                 </label>
                 <label class="checkbox-label">
                     <input type="checkbox" id="vis_ماضي_قريب_جديد" onchange="updateFieldVisibility()">
-                    <span>الماضي القريب المطلوب</span>
+                    <span>الماضي القريب للحصة القادمة</span>
+                </label>
+                <label class="checkbox-label">
+                    <input type="checkbox" id="vis_مراجعة" onchange="updateFieldVisibility()">
+                    <span>الماضي البعيد للحصة القادمة</span>
                 </label>
                 <label class="checkbox-label">
                     <input type="checkbox" id="vis_ملاحظات" onchange="updateFieldVisibility()">
@@ -305,7 +313,7 @@
             </div>
         </div>
         <footer class="modal-footer">
-            <button type="button" onclick="resetFieldVisibility()" class="btn btn-outline btn-sm" style="margin-left:auto;">إظهار الكل</button>
+            <button type="button" onclick="showAllFields()" class="btn btn-outline btn-sm" style="margin-left:auto;">إظهار الكل</button>
             <button type="button" onclick="closeSettingsModal()" class="btn btn-success btn-sm">تم ✓</button>
         </footer>
     </div>

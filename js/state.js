@@ -8,9 +8,11 @@ let openIds = new Set();
 
 const DEFAULT_FIELD_VISIBILITY = {
     'تسميع': true,
+    'ماضي': false,
     'ماضي_قريب': true,
     'مراجعة_قديمة': true,
     'حفظ': true,
+    'ماضي_مقرر': false,
     'ماضي_قريب_جديد': true,
     'مراجعة': true,
     'ملاحظات': true,

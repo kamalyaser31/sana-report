@@ -8,17 +8,16 @@ function renderStats() {
 }
 
 function isFieldVisible(k) {
-    // التقييم يتبع خانة نصه من RATED_FIELDS؛ فـ«تقييم_مراجعة» يتبع «مراجعة_قديمة» (الماضي) لا «مراجعة».
-    const rated = RATED_FIELDS.find(f => f.rating === k);
+    // التقييم يتبع خانة نصه من RECITED_FIELDS؛ فـ«تقييم_مراجعة» يتبع «مراجعة_قديمة» (الماضي البعيد) لا «مراجعة».
+    const rated = RECITED_FIELDS.find(f => f.rating === k);
     if (rated) return fieldVisibility[rated.text] !== false;
     return fieldVisibility[k] !== false;
 }
 
 function buildStudentFieldHtml(f, s) {
-    const isQuranField = ['تسميع', 'ماضي_قريب', 'مراجعة_قديمة', 'حفظ', 'ماضي_قريب_جديد', 'مراجعة'].includes(f.k);
-    const showQuranBtn = isQuranField && (fieldVisibility['quran_picker'] !== false);
+    const showQuranBtn = f.quran && (fieldVisibility['quran_picker'] !== false);
     // The screen reader reads the name without the visible label's colon.
-    const name = f.l.replace(/:$/, '');
+    const name = f.spoken || f.l.replace(/:$/, '');
     const quranBtn = showQuranBtn
         ? `<button type="button" class="btn-quran" onclick="openQuranPicker(${s.id}, '${f.k}')" aria-label="اختيار من المصحف لحقل ${name}">📖 مصحف</button>`
         : '';
@@ -41,6 +40,14 @@ function buildStudentFieldHtml(f, s) {
     </div>`;
 }
 
+function buildStudentFieldsHtml(visibleFields, s) {
+    const firstRequired = visibleFields.find(f => f.required);
+    return visibleFields.map(f => {
+        const title = f === firstRequired ? `<h3 class="fields-section-title">${REQUIRED_TITLE}</h3>` : '';
+        return title + buildStudentFieldHtml(f, s);
+    }).join('');
+}
+
 function studentDisplayName(s) {
     return s.name.trim() || 'طالب جديد';
 }
@@ -53,7 +60,7 @@ function genderLabel(gender) {
 
 function buildStudentCardHtml(s, idx, isOpen, visibleFields) {
     const displayName = escapeHtml(studentDisplayName(s));
-    const fieldsHtml = visibleFields.map(f => buildStudentFieldHtml(f, s)).join('');
+    const fieldsHtml = buildStudentFieldsHtml(visibleFields, s);
 
     return `
     <details class="student-card" data-id="${s.id}" ${isOpen ? 'open' : ''}>

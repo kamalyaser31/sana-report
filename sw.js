@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sana-report-v35';
+const CACHE_NAME = 'sana-report-v36';
 const ASSETS = [
   './',
   './index.html',

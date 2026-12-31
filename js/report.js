@@ -18,16 +18,24 @@ function pdfRating(rating) {
     return rating ? ` (تقييم: ${rating})` : '';
 }
 
+/** الخانات المكتوبة الظاهرة من RECITED_FIELDS أو REQUIRED_FIELDS. */
+function filledFields(fields, s) {
+    return fields.filter(f => fieldVisibility[f.text] !== false && s[f.text]?.trim());
+}
+
 function formatStudent(s) {
     const isMale = s.gender === 'male';
     const vis = k => fieldVisibility[k] !== false;
     let res = `${isMale ? 'الطالب' : 'الطالبة'}: ${s.name.trim() || 'بدون اسم'}\n\n`;
-    if (vis('تسميع') && s.تسميع?.trim()) res += `التسميع:\n${s.تسميع.trim()}${ratingLine(s.تقييم_تسميع)}\n━━━━━━━━━━━━━━━\n`;
-    if (vis('مراجعة_قديمة') && s.مراجعة_قديمة?.trim()) res += `الماضي:\n${s.مراجعة_قديمة.trim()}${ratingLine(s.تقييم_مراجعة)}\n━━━━━━━━━━━━━━━\n`;
-    if (vis('ماضي_قريب') && s.ماضي_قريب?.trim()) res += `الماضي القريب:\n${s.ماضي_قريب.trim()}${ratingLine(s.تقييم_ماضي_قريب)}\n━━━━━━━━━━━━━━━\n`;
-    if (vis('حفظ') && s.حفظ?.trim()) res += `الحفظ الجديد:\n${s.حفظ.trim()}\n━━━━━━━━━━━━━━━\n`;
-    if (vis('مراجعة') && s.مراجعة?.trim()) res += `الماضي المطلوب:\n${s.مراجعة.trim()}\n━━━━━━━━━━━━━━━\n`;
-    if (vis('ماضي_قريب_جديد') && s.ماضي_قريب_جديد?.trim()) res += `الماضي القريب المطلوب:\n${s.ماضي_قريب_جديد.trim()}\n━━━━━━━━━━━━━━━\n`;
+    filledFields(RECITED_FIELDS, s).forEach(f => {
+        res += `${f.label}:\n${s[f.text].trim()}${ratingLine(s[f.rating])}\n━━━━━━━━━━━━━━━\n`;
+    });
+    // العنوان سطر وحده بعد الفاصل: منظومة الأتمتة تتجاوزه، وتقرأ «الحفظ الجديد» و«التقييم» كما كانت.
+    const required = filledFields(REQUIRED_FIELDS, s);
+    if (required.length) res += `${REQUIRED_TITLE}\n\n`;
+    required.forEach(f => {
+        res += `${f.label}:\n${s[f.text].trim()}\n━━━━━━━━━━━━━━━\n`;
+    });
     if (vis('ملاحظات') && s.ملاحظات?.trim()) res += `ملاحظات:\n${s.ملاحظات.trim().replace(/يسمع/g, isMale ? 'يسمع' : 'تسمع').replace(/يستمر/g, isMale ? 'يستمر' : 'تستمر')}\n━━━━━━━━━━━━━━━\n`;
     if (vis('وسام') && s.وسام?.trim()) res += `الوسام:\n${s.وسام.trim()}\n`;
     return res.replace(/\n━━━━━━━━━━━━━━━\n$/, '');
@@ -139,6 +147,14 @@ function submitToGoogleForm() {
     recordFormSent(toWesternDigits(getFieldValue('halaNum')).trim());
 }
 
+function pdfFieldLines(s) {
+    const line = (f, rating) => `<div><strong>${f.label}:</strong> ${escapeHtml(s[f.text])}${rating}</div>`;
+    const recited = filledFields(RECITED_FIELDS, s).map(f => line(f, pdfRating(s[f.rating])));
+    const required = filledFields(REQUIRED_FIELDS, s).map(f => line(f, ''));
+    const title = required.length ? `<div style="margin-top:6px;color:#006655;font-weight:bold;">${REQUIRED_TITLE}</div>` : '';
+    return recited.join('') + title + required.join('');
+}
+
 function buildPdfHtml(sessionFields, studentsList) {
     const { date, halaType, halaNum, studentCategory, teacherName, durationText } = sessionFields;
     const halaTypeDisplay = halaNum ? `${halaType} (حلقة ${halaNum})` : halaType;
@@ -149,12 +165,7 @@ function buildPdfHtml(sessionFields, studentsList) {
                 <span>${i + 1}. ${s.gender === 'male' ? 'الطالب' : 'الطالبة'}: ${escapeHtml(s.name) || 'بدون اسم'}</span>
                 ${fieldVisibility['تسميع'] !== false && s.تسميع?.trim() && s.تقييم_تسميع ? `<span>التقييم: ${s.تقييم_تسميع}</span>` : ''}
             </div>
-            ${(fieldVisibility['تسميع'] !== false && s.تسميع) ? `<div><strong>التسميع:</strong> ${escapeHtml(s.تسميع)}${pdfRating(s.تقييم_تسميع)}</div>` : ''}
-            ${(fieldVisibility['مراجعة_قديمة'] !== false && s.مراجعة_قديمة) ? `<div><strong>الماضي:</strong> ${escapeHtml(s.مراجعة_قديمة)}${pdfRating(s.تقييم_مراجعة)}</div>` : ''}
-            ${(fieldVisibility['ماضي_قريب'] !== false && s.ماضي_قريب) ? `<div><strong>الماضي القريب:</strong> ${escapeHtml(s.ماضي_قريب)}${pdfRating(s.تقييم_ماضي_قريب)}</div>` : ''}
-            ${(fieldVisibility['حفظ'] !== false && s.حفظ) ? `<div><strong>الحفظ الجديد:</strong> ${escapeHtml(s.حفظ)}</div>` : ''}
-            ${(fieldVisibility['مراجعة'] !== false && s.مراجعة) ? `<div><strong>الماضي المطلوب:</strong> ${escapeHtml(s.مراجعة)}</div>` : ''}
-            ${(fieldVisibility['ماضي_قريب_جديد'] !== false && s.ماضي_قريب_جديد) ? `<div><strong>الماضي القريب المطلوب:</strong> ${escapeHtml(s.ماضي_قريب_جديد)}</div>` : ''}
+            ${pdfFieldLines(s)}
             ${(fieldVisibility['ملاحظات'] !== false && s.ملاحظات) ? `<div><strong>ملاحظات:</strong> ${escapeHtml(s.ملاحظات)}</div>` : ''}
             ${(fieldVisibility['وسام'] !== false && s.وسام) ? `<div style="color:#d97706;font-weight:bold;"><strong>الوسام:</strong> ${escapeHtml(s.وسام)}</div>` : ''}
         </div>

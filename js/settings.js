@@ -149,8 +149,9 @@ function updateFieldVisibility() {
     showToast('تم حفظ تفضيلات الحقول ✓');
 }
 
-function resetFieldVisibility() {
-    fieldVisibility = { ...DEFAULT_FIELD_VISIBILITY };
+function showAllFields() {
+    // «إظهار الكل» يُظهر ما ليس افتراضياً أيضاً، كما يقول اسمه.
+    fieldVisibility = Object.fromEntries(VISIBILITY_FIELD_KEYS.map(k => [k, true]));
     VISIBILITY_FIELD_KEYS.forEach(k => {
         const el = document.getElementById(`vis_${k}`);
         if (el) el.checked = true;
@@ -158,5 +159,5 @@ function resetFieldVisibility() {
 
     localStorage.setItem('sana_field_vis', JSON.stringify(fieldVisibility));
     render();
-    showToast('تم استعادة كافة الحقول ✓');
+    showToast('ظهرت كل الحقول ✓');
 }
